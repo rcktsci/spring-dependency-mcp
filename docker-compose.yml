@@ -1,0 +1,17 @@
+services:
+  spring-dependency-mcp:
+    image: ghcr.io/rcktsci/spring-dependency-mcp:2026-12-16
+    pull_policy: always
+    ports:
+      - "8080:8080/tcp"
+    volumes:
+      # Mount your local Maven repository read-only, or an empty folder to only download artifacts.
+      - ${M2_REPOSITORY:-./m2}:/m2:ro
+      - dependency-cache:/cache
+    environment:
+      DEPENDENCY_LOCAL_REPOSITORY: /m2
+      DEPENDENCY_CACHE_DIR: /cache
+    restart: unless-stopped
+
+volumes:
+  dependency-cache:

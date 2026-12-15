@@ -1,0 +1,43 @@
+spring:
+  application:
+    name: spring-dependency-mcp
+    version: @project.version@
+  main:
+    banner-mode: 'off'
+  ai:
+    mcp:
+      server:
+        protocol: STATELESS
+        instructions: |
+          Inspect Java/Kotlin libraries by Maven coordinate (groupId:artifactId:version) without adding
+          them to a project.
+
+          Tools:
+          - `introspect`: class-level API - declaration, javadoc, imports, fields, constructors,
+            methods and the names of nested types. Nested types are only listed; call `introspect`
+            again with the nested FQDN (e.g. a.b.Outer$Inner) to see their details.
+          - `introspect_method`: every overload of one method name - readable signature, JVM
+            descriptor, javadoc and the source body when a sources jar exists; `bytecode=true` adds
+            the disassembled JVM instructions of the body.
+
+          Artifacts are resolved from the mounted local Maven repository first, then downloaded from
+          Maven Central: one artifact at a time, no transitive dependencies. Ask about the class you
+          actually need instead of trying to index whole jars. Prefer `introspect` before
+          `introspect_method` so you know the exact class and method names.
+
+server:
+  port: 8080
+
+dependency:
+  local-repository: ${DEPENDENCY_LOCAL_REPOSITORY:${user.home}/.m2/repository}
+  cache-dir: ${DEPENDENCY_CACHE_DIR:${user.home}/.cache/spring-dependency-mcp}
+  repository-url: ${DEPENDENCY_REPOSITORY_URL:https://repo1.maven.org/maven2}
+  limits:
+    max-artifact-size: 64MB
+    max-entry-size: 8MB
+    max-total-uncompressed: 256MB
+    max-response-chars: 262144
+    max-source-chars: 65536
+    max-javadoc-chars: 4096
+    connect-timeout: 10s
+    read-timeout: 60s

@@ -1,7 +1,8 @@
 # Spring Dependency MCP
 
-MCP server for inspecting Java/Kotlin libraries by Maven coordinate - the API and the implementation -
-without adding the dependency to a project and without indexing whole jars.
+MCP server for inspecting Java/Kotlin libraries by Maven coordinate and JDK LTS APIs by version -
+the API and the implementation - without adding the dependency to a project and without indexing
+whole jars.
 
 ## Features
 
@@ -13,9 +14,9 @@ without adding the dependency to a project and without indexing whole jars.
 - Bytecode fallback through the JDK Class-File API with a clear label when sources are missing
 - Raw JVM disassembly (opcodes, offsets, resolved references, exception table) on request
 - JDK LTS introspection (`jdkVersion` 8, 11, 17, 21 or 25) instead of a Maven coordinate: API
-  signatures from the running JDK's `ct.sym`, source and javadoc from the JDK source archive
-  (`origin: sources`) or from the single OpenJDK source file, labeled `origin: signatures` otherwise;
-  raw bytecode only for the JDK the server runs on
+  signatures from the running JDK's `ct.sym`, source and javadoc from the image's bundled source
+  archive (`origin: sources`), otherwise API signatures only (`origin: signatures`); raw bytecode
+  only for the JDK the server runs on
 - Nested types are listed, never introspected recursively - one call answers one question
 - Deterministic structured JSON with a response size limit
 - Transport: stateless Streamable HTTP

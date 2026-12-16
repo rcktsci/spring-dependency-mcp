@@ -119,6 +119,8 @@ public class DependencyIntrospector {
                 List<BytecodeAnalyzer.BytecodeMethod> bytecodeMethods = bytecodeAnalyzer.methods(
                                 model, methodName, simpleClassName).stream()
                         .filter(candidate -> MethodSignatures.matchesParameters(candidate.member().descriptor(), parameterTypes))
+                        .map(candidate -> new BytecodeAnalyzer.BytecodeMethod(candidate.member(),
+                                Texts.truncate(candidate.bytecode(), properties.limits().maxSourceChars())))
                         .toList();
 
                 if (matches.isEmpty()) {

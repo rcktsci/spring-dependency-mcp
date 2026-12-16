@@ -17,7 +17,7 @@
     <packaging>jar</packaging>
 
     <name>spring-dependency-mcp</name>
-    <description>MCP server for introspecting Java/Kotlin libraries by Maven coordinate</description>
+    <description>MCP server for introspecting Java/Kotlin libraries by Maven coordinate and JDK LTS APIs by version</description>
 
     <properties>
         <java.version>25</java.version>

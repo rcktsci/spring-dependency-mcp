@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import se.rocketscien.mcp.springdependencymcpserver.analysis.BytecodeAnalyzer;
 import se.rocketscien.mcp.springdependencymcpserver.analysis.MethodSignatures;
 import se.rocketscien.mcp.springdependencymcpserver.analysis.SourceAnalyzer;
+import se.rocketscien.mcp.springdependencymcpserver.analysis.Texts;
 import se.rocketscien.mcp.springdependencymcpserver.analysis.model.MethodMatch;
 import se.rocketscien.mcp.springdependencymcpserver.analysis.model.MethodResult;
 import se.rocketscien.mcp.springdependencymcpserver.analysis.model.TypeInfo;
@@ -99,6 +100,8 @@ public class JdkIntrospector {
             List<BytecodeAnalyzer.BytecodeMethod> bytecodeMethods = bytecodeAnalyzer.methods(
                             model, methodName, simpleClassName).stream()
                     .filter(candidate -> MethodSignatures.matchesParameters(candidate.member().descriptor(), parameterTypes))
+                    .map(candidate -> new BytecodeAnalyzer.BytecodeMethod(candidate.member(),
+                            Texts.truncate(candidate.bytecode(), properties.limits().maxSourceChars())))
                     .toList();
             for (BytecodeAnalyzer.BytecodeMethod bytecodeMethod : bytecodeMethods) {
                 matches.add(new MethodMatch(
@@ -125,6 +128,8 @@ public class JdkIntrospector {
                 List<BytecodeAnalyzer.BytecodeMethod> bytecodeMethods = bytecodeAnalyzer.methods(
                                 model, methodName, simpleClassName).stream()
                         .filter(candidate -> MethodSignatures.matchesParameters(candidate.member().descriptor(), parameterTypes))
+                        .map(candidate -> new BytecodeAnalyzer.BytecodeMethod(candidate.member(),
+                                Texts.truncate(candidate.bytecode(), properties.limits().maxSourceChars())))
                         .toList();
                 MethodSignatures.pairBytecode(matches, bytecodeMethods);
                 warnings.add("Bytecode overloads were paired with source overloads by parameter count");

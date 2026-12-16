@@ -94,7 +94,9 @@ public class SourceAnalyzer {
                     javadoc(method, limits),
                     method.getThrownExceptions().stream().map(Node::toString).toList(),
                     null);
-            result.add(new SourceMethod(member, slice(source, method.getRange()), method.getParameters().size()));
+            result.add(new SourceMethod(member,
+                    Texts.truncate(slice(source, method.getRange()), limits.maxSourceChars()),
+                    method.getParameters().size()));
         }
         for (ConstructorDeclaration constructor : found.get().getConstructors()) {
             if (!constructor.getNameAsString().equals(methodName)
@@ -109,7 +111,9 @@ public class SourceAnalyzer {
                     javadoc(constructor, limits),
                     constructor.getThrownExceptions().stream().map(Node::toString).toList(),
                     null);
-            result.add(new SourceMethod(member, slice(source, constructor.getRange()), constructor.getParameters().size()));
+            result.add(new SourceMethod(member,
+                    Texts.truncate(slice(source, constructor.getRange()), limits.maxSourceChars()),
+                    constructor.getParameters().size()));
         }
         return result;
     }

@@ -82,4 +82,16 @@ class SourceAnalyzerTest {
         assertThat(analyzer.describe("demo:widget:1.0.0", "demo.Widget$Nope", "demo.Widget$Nope",
                                      FixtureRepository.WIDGET_SOURCE, limits)).isEmpty();
     }
+
+    @Test
+    void truncatesSourceBodiesAtTheConfiguredLimit() {
+        DependencyProperties.Limits small = new DependencyProperties.Limits(
+                DataSize.ofMegabytes(8), DataSize.ofMegabytes(8), DataSize.ofMegabytes(64),
+                100_000, 30, 1_000, Duration.ofSeconds(5), Duration.ofSeconds(5));
+
+        var methods = analyzer.methods("demo.Widget", FixtureRepository.WIDGET_SOURCE, "render", List.of(), small);
+
+        assertThat(methods.get(0).source()).contains("[truncated");
+        assertThat(methods.get(0).source().length()).isLessThan(100);
+    }
 }

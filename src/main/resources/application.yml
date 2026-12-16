@@ -9,21 +9,17 @@ spring:
       server:
         protocol: STATELESS
         instructions: |
-          Inspect Java/Kotlin libraries by Maven coordinate (groupId:artifactId:version) without adding
-          them to a project.
+          Inspect Java/Kotlin libraries by Maven coordinate (groupId:artifactId:version).
 
-          Tools:
-          - `introspect`: class-level API - declaration, javadoc, imports, fields, constructors,
-            methods and the names of nested types. Nested types are only listed; call `introspect`
-            again with the nested FQDN (e.g. a.b.Outer$Inner) to see their details.
-          - `introspect_method`: every overload of one method name - readable signature, JVM
-            descriptor, javadoc and the source body when a sources jar exists; `bytecode=true` adds
-            the disassembled JVM instructions of the body.
-
-          Artifacts are resolved from the mounted local Maven repository first, then downloaded from
-          Maven Central: one artifact at a time, no transitive dependencies. Ask about the class you
-          actually need instead of trying to index whole jars. Prefer `introspect` before
-          `introspect_method` so you know the exact class and method names.
+          Rules:
+          - Ask about the class you need; do not try to index whole jars.
+          - `introspect` first for the class API, then `introspect_method` for one method -
+            you learn the exact names from the first answer.
+          - Nested types are separate types: ask for a.b.Outer$Inner in another call.
+          - An answer with `error` is the answer to your request: fix the coordinate or the FQDN
+            instead of retrying it unchanged.
+          - `truncated: true` means the answer was cut to the size limit: ask for less
+            (one nested type, one method).
 
 server:
   port: 8080

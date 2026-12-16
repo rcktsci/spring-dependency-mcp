@@ -24,15 +24,12 @@ public class DependencyTools {
             description = "Inspects one type of a Java/Kotlin library by Maven coordinate, without adding it to a "
                     + "project. Returns the declaration, javadoc, imports, fields, constructors, methods and the "
                     + "names of nested types. Nested types are only listed, not introspected - call introspect again "
-                    + "with the nested FQDN when you need their details. Method bodies are omitted. Uses the sources "
-                    + "jar when available and falls back to class-file metadata otherwise. The artifact is resolved "
-                    + "from the mounted local Maven repository first, then downloaded from Maven Central - one "
-                    + "artifact at a time, no transitive dependencies."
+                    + "with the nested FQDN when you need their details. Method bodies are omitted; use "
+                    + "introspect_method for them."
     )
     public Object introspect(
             @ToolParam(description = "Maven coordinate: groupId:artifactId:version") String coordinate,
-            @ToolParam(description = "Fully qualified class name, e.g. com.fasterxml.jackson.databind.ObjectMapper. "
-                    + "Nested classes: a.b.Outer.Inner or a.b.Outer$Inner") String fqdn) {
+            @ToolParam(description = "Fully qualified class name, e.g. a.b.Outer or a.b.Outer$Inner") String fqdn) {
         try {
             return limiter.fit(introspector.introspect(ArtifactCoordinate.parse(coordinate), fqdn));
         } catch (ArtifactException e) {
@@ -43,11 +40,9 @@ public class DependencyTools {
     @Tool(
             name = "introspect_method",
             description = "Inspects every overload of one method of a type: readable signature, JVM descriptor, "
-                    + "modifiers, javadoc and the full source body when a sources jar is available. Set bytecode=true "
-                    + "to also get the raw JVM instructions of the method body (opcodes, offsets, resolved symbolic "
-                    + "references, exception table). The method may be a plain name (render) or name plus parameter "
-                    + "types (render(java.lang.String)) to narrow the overloads. Without a sources jar the JVM "
-                    + "metadata is returned and Kotlin/bytecode-only bodies are approximations."
+                    + "modifiers, javadoc and the source body when available. Set bytecode=true to also get the raw "
+                    + "JVM instructions of the method body. The method may be a plain name (render) or name plus "
+                    + "parameter types (render(java.lang.String)) to narrow the overloads."
     )
     public Object introspectMethod(
             @ToolParam(description = "Maven coordinate: groupId:artifactId:version") String coordinate,

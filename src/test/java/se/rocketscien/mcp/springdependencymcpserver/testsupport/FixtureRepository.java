@@ -24,6 +24,7 @@ public final class FixtureRepository {
             package demo;
 
             import java.util.List;
+            import java.util.Map;
 
             /**
              * A widget used by the tests.
@@ -85,6 +86,16 @@ public final class FixtureRepository {
                     } catch (NumberFormatException e) {
                         return -1;
                     }
+                }
+
+                /** Counts the given values. */
+                public int count(List<String> values) {
+                    return values.size() + uses;
+                }
+
+                /** Reads a mapping. */
+                public Integer lookup(Map<String, Integer> mapping) {
+                    return mapping.get(name);
                 }
 
                 /** A nested helper. */

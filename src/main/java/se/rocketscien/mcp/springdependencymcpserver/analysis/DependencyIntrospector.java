@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.lang.classfile.ClassModel;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -331,6 +330,21 @@ public class DependencyIntrospector {
         if (inside.isEmpty()) {
             return List.of();
         }
-        return Arrays.stream(inside.split(",")).map(String::trim).filter(type -> !type.isEmpty()).toList();
+        List<String> types = new ArrayList<>();
+        int depth = 0;
+        int start = 0;
+        for (int i = 0; i < inside.length(); i++) {
+            char character = inside.charAt(i);
+            if (character == '<') {
+                depth++;
+            } else if (character == '>') {
+                depth--;
+            } else if (character == ',' && depth == 0) {
+                types.add(inside.substring(start, i).trim());
+                start = i + 1;
+            }
+        }
+        types.add(inside.substring(start).trim());
+        return types.stream().filter(type -> !type.isEmpty()).toList();
     }
 }

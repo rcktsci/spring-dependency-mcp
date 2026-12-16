@@ -92,6 +92,16 @@ class DependencyToolsTest extends BaseApplicationTest {
     }
 
     @Test
+    void introspectMethodMatchesGenericParameterTypes() {
+        JsonNode answer = callTool("introspect_method",
+                                   Map.of("coordinate", "demo:widget:1.0.0", "fqdn", "demo.Widget",
+                                          "method", "lookup(java.util.Map<java.lang.String, java.lang.Integer>)"));
+
+        assertThat(answer.path("matches")).hasSize(1);
+        assertThat(answer.path("matches").path(0).path("source").asText()).contains("mapping.get(name)");
+    }
+
+    @Test
     void introspectMethodWithoutSourcesStillListsOverloads() {
         JsonNode answer = callTool("introspect_method",
                                    Map.of("coordinate", "demo:binary-only:1.0.0", "fqdn", "demo.Widget",

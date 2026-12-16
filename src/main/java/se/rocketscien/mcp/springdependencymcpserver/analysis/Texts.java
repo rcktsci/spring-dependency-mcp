@@ -16,7 +16,7 @@ public final class Texts {
 
     /** {@code java.util.Map.Entry<K, V>} to {@code Entry}: the part a user types by hand. */
     public static String simpleTypeName(String type) {
-        String withoutGenerics = type.replaceAll("<.*", "").trim();
+        String withoutGenerics = type.replaceAll("<.*", "").trim().replace("...", "[]");
         int dot = withoutGenerics.lastIndexOf('.');
         return dot >= 0 ? withoutGenerics.substring(dot + 1) : withoutGenerics;
     }

@@ -35,7 +35,7 @@ class SourceAnalyzerTest {
         assertThat(info.kind()).isEqualTo("class");
         assertThat(info.declaration()).isEqualTo("public class Widget<T extends Comparable<T>>");
         assertThat(info.javadoc()).contains("A widget used by the tests");
-        assertThat(info.imports()).containsExactly("java.util.List");
+        assertThat(info.imports()).containsExactly("java.util.List", "java.util.Map");
         assertThat(info.fields()).extracting(member -> member.name())
                 .containsExactly("name", "uses", "tags");
         assertThat(info.constructors()).hasSize(2);

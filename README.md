@@ -24,6 +24,34 @@ without adding the dependency to a project and without indexing whole jars.
 | `introspect`        | One type: declaration, javadoc, imports, fields, constructors, methods, nested type names |
 | `introspect_method` | Every overload of one method: signature, descriptor, javadoc, source body, optional bytecode |
 
+### `introspect`
+
+Inspects one type of a Java/Kotlin library by Maven coordinate, without adding it to a project.
+Returns the declaration, javadoc, imports, fields, constructors, methods and the names of nested
+types. Nested types are only listed, not introspected - call `introspect` again with the nested FQDN
+when you need their details. Method bodies are omitted. Uses the sources jar when available and
+falls back to class-file metadata otherwise.
+
+| Parameter    | Type   | Required | Description                                                                                                        |
+|--------------|--------|----------|--------------------------------------------------------------------------------------------------------------------|
+| `coordinate` | string | yes      | Maven coordinate: `groupId:artifactId:version`                                                                     |
+| `fqdn`       | string | yes      | Fully qualified class name, e.g. `com.fasterxml.jackson.databind.ObjectMapper`. Nested classes: `a.b.Outer.Inner` or `a.b.Outer$Inner` |
+
+### `introspect_method`
+
+Inspects every overload of one method of a type: readable signature, JVM descriptor, modifiers,
+javadoc and the full source body when a sources jar is available. The method may be a plain name
+(`render`) or name plus parameter types (`render(java.lang.String)`) to narrow the overloads.
+Without a sources jar the JVM metadata is returned and Kotlin/bytecode-only bodies are
+approximations.
+
+| Parameter    | Type    | Required | Description                                                                        |
+|--------------|---------|----------|------------------------------------------------------------------------------------|
+| `coordinate` | string  | yes      | Maven coordinate: `groupId:artifactId:version`                                     |
+| `fqdn`       | string  | yes      | Fully qualified class name, e.g. `a.b.Outer` or `a.b.Outer$Inner`                  |
+| `method`     | string  | yes      | Method name, optionally with parameter types: `render` or `render(java.lang.String)` |
+| `bytecode`   | boolean | no       | Also return the disassembled JVM instructions of the method body (default `false`)  |
+
 `introspect` omits method bodies. `introspect_method` returns them when a sources jar has them; pass
 `bytecode=true` to also get the disassembled JVM instructions.
 

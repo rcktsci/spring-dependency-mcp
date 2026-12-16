@@ -123,10 +123,10 @@ Returns a structured JSON document for one type:
 - API signatures of every release come from the running JDK's `lib/ct.sym` - no network. Entries
   are stored as `<release-codes>/<module>/<path>.sig`, where each character of the first segment is
   a release holding the class (8, 9, A=10 ... P=25).
-- Source and javadoc come from `<sourcesDir>/<version>.zip` (the Docker image copies `lib/src.zip`
-  from `eclipse-temurin:8-jdk`, `11-jdk`, `17-jdk`, `21-jdk`, `25-jdk` stages into `/jdk-sources`),
-  from the running JDK's own `lib/src.zip`, or - when running outside the image - from a single
-  OpenJDK source file downloaded lazily and cached.
+- Source and javadoc come from `<sourcesDir>/<version>.zip` (the Docker image repacks the pinned
+  Adoptium Temurin source bundles into `/jdk-sources/<version>.zip`), from the running JDK's own
+  `lib/src.zip`, or - when running outside the image - from a single OpenJDK source file downloaded
+  lazily and cached.
 - Answer origin: `sources` when a source file was used, `signatures` when only ct.sym signatures
   were available (no javadoc, no bodies). A JDK answer carries `jdkVersion` instead of `coordinate`.
 - Real bytecode (`bytecode=true`) is available only for the running JDK (25), read from `jrt:/`;

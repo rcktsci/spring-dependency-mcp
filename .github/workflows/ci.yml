@@ -41,3 +41,5 @@ jobs:
           context: .
           push: true
           tags: ghcr.io/rcktsci/spring-dependency-mcp:${{ steps.date.outputs.tag }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

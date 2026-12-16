@@ -114,10 +114,10 @@ docker pull ghcr.io/rcktsci/spring-dependency-mcp:2026-12-16
 Compose mounts `${M2_REPOSITORY:-./m2}` read-only (your `.m2/repository`, or an empty folder) and a
 named volume for the download cache.
 
-The image bundles the JDK source archives of all five LTS releases in `/jdk-sources` (copied from
-the `eclipse-temurin:8-jdk`, `11-jdk`, `17-jdk`, `21-jdk`, `25-jdk` stages), so JDK introspection
-works without network access. When running from a jar outside the image, a JDK source missing
-locally is downloaded one file at a time from the OpenJDK repository and cached.
+The image bundles the JDK source archives of all five LTS releases in `/jdk-sources` (repacked from
+the pinned Adoptium Temurin source bundles at image build time), so JDK introspection works without
+network access. When running from a jar outside the image, a JDK source missing locally is downloaded
+one file at a time from the OpenJDK repository and cached.
 
 ## MCP protocol
 

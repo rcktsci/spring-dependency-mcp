@@ -68,6 +68,7 @@ public class BytecodeAnalyzer {
 
         return new TypeInfo(
                 coordinate,
+                null,
                 requestedFqdn,
                 className,
                 "bytecode",

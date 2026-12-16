@@ -1,12 +1,17 @@
 package se.rocketscien.mcp.springdependencymcpserver.testsupport;
 
 import java.io.IOException;
+import java.io.OutputStream;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.spi.ToolProvider;
+
+import com.sun.net.httpserver.HttpServer;
 
 /**
  * Builds a real Maven repository layout from source fixtures at test time: javac compiles them and
@@ -127,7 +132,32 @@ public final class FixtureRepository {
             }
             """;
 
+    public static final String JDK_LIST_21_SOURCE = """
+            package java.util;
+
+            /** Preloaded JDK 21 List fixture. */
+            public interface List<E> {
+
+                /** Returns the size. */
+                int size();
+            }
+            """;
+
+    public static final String JDK_LIST_11_SOURCE = """
+            package java.util;
+
+            /** Downloaded JDK 11 List fixture. */
+            public interface List<E> {
+
+                /** Returns the size. */
+                int size();
+            }
+            """;
+
     private static Path root;
+    private static final String JDK_11_LIST_PATH =
+            "/jdk/jdk-11-ga/src/java.base/share/classes/java/util/List.java";
+    private static String jdkSourcesBaseUrl;
 
     private FixtureRepository() {
     }
@@ -150,6 +180,18 @@ public final class FixtureRepository {
     public static synchronized Path sources() {
         buildOnce();
         return root.resolve("work/src");
+    }
+
+    /** A directory with preloaded JDK source archives; 21.zip holds a List fixture. */
+    public static synchronized Path jdkSourcesDir() {
+        buildOnce();
+        return root.resolve("jdk-sources");
+    }
+
+    /** Base URL of the local OpenJDK sources stub: serves only JDK 11 List, 404 otherwise. */
+    public static synchronized String jdkSourcesBaseUrl() {
+        buildOnce();
+        return jdkSourcesBaseUrl;
     }
 
     private static void buildOnce() {
@@ -184,9 +226,38 @@ public final class FixtureRepository {
             Files.createDirectories(binaryOnlyDir);
             runTool("jar", "--create", "--file", binaryOnlyDir.resolve("binary-only-1.0.0.jar").toString(),
                     "-C", classesDir.toString(), ".");
+
+            buildJdkSourcesFixtures();
         } catch (IOException e) {
             throw new IllegalStateException("Cannot build the fixture repository", e);
         }
+    }
+
+    private static void buildJdkSourcesFixtures() throws IOException {
+        Path sourcesDir = root.resolve("jdk-sources");
+        Files.createDirectories(sourcesDir);
+        Path staging = root.resolve("work/jdk21-src");
+        Path listSource = staging.resolve("java.base/java/util/List.java");
+        Files.createDirectories(listSource.getParent());
+        Files.writeString(listSource, JDK_LIST_21_SOURCE);
+        runTool("jar", "--create", "--file", sourcesDir.resolve("21.zip").toString(),
+                "-C", staging.toString(), ".");
+
+        HttpServer server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+        server.createContext("/", exchange -> {
+            if (exchange.getRequestURI().getPath().equals(JDK_11_LIST_PATH)) {
+                byte[] body = JDK_LIST_11_SOURCE.getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(200, body.length);
+                try (OutputStream response = exchange.getResponseBody()) {
+                    response.write(body);
+                }
+            } else {
+                exchange.sendResponseHeaders(404, -1);
+                exchange.close();
+            }
+        });
+        server.start();
+        jdkSourcesBaseUrl = "http://localhost:" + server.getAddress().getPort();
     }
 
     private static void runTool(String name, String... args) {

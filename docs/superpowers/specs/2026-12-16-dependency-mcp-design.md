@@ -20,7 +20,9 @@ about one class".
 
 ## Goals
 
-- Two MCP tools: `introspect(coordinate, fqdn)` and `introspect_method(coordinate, fqdn, method, bytecode)`.
+- Two MCP tools: `introspect(coordinate, fqdn)` and `introspect_method(coordinate, fqdn, method, bytecode)`;
+  the same tools inspect a JDK LTS release when `jdkVersion` (8, 11, 17, 21, 25) is passed instead
+  of `coordinate`.
 - Resolve exactly one artifact (plus its sources jar) from local `.m2` or Maven Central, with bounds.
 - Prefer the sources jar; fall back to class/bytecode metadata, clearly labeled.
 - Deterministic, structured output.
@@ -113,6 +115,22 @@ Returns a structured JSON document for one type:
 - `bytecode=true` always reads the binary jar, so raw bytecode is available even when the source
   body is shown.
 - Not found: a structured error that lists the method names that do exist.
+
+### JDK introspection (jdkVersion)
+
+- Both tools accept `jdkVersion` (LTS only: 8, 11, 17, 21, 25) instead of `coordinate`; exactly one
+  of the two is required.
+- API signatures of every release come from the running JDK's `lib/ct.sym` - no network. Entries
+  are stored as `<release-codes>/<module>/<path>.sig`, where each character of the first segment is
+  a release holding the class (8, 9, A=10 ... P=25).
+- Source and javadoc come from `<sourcesDir>/<version>.zip` (the Docker image copies `lib/src.zip`
+  from `eclipse-temurin:8-jdk`, `11-jdk`, `17-jdk`, `21-jdk`, `25-jdk` stages into `/jdk-sources`),
+  from the running JDK's own `lib/src.zip`, or - when running outside the image - from a single
+  OpenJDK source file downloaded lazily and cached.
+- Answer origin: `sources` when a source file was used, `signatures` when only ct.sym signatures
+  were available (no javadoc, no bodies). A JDK answer carries `jdkVersion` instead of `coordinate`.
+- Real bytecode (`bytecode=true`) is available only for the running JDK (25), read from `jrt:/`;
+  other releases get a warning and source/signatures only.
 
 ### Safety and determinism
 

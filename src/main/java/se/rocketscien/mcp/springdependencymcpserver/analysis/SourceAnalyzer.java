@@ -56,6 +56,7 @@ public class SourceAnalyzer {
         String kind = kindOf(type);
         return Optional.of(new TypeInfo(
                 coordinate,
+                null,
                 requestedFqdn,
                 binaryName,
                 "sources",

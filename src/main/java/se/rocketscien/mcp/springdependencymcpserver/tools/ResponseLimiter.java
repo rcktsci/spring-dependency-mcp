@@ -68,6 +68,7 @@ public class ResponseLimiter {
     private TypeInfo compact(TypeInfo info) {
         return new TypeInfo(
                 info.coordinate(),
+                info.jdkVersion(),
                 info.fqdn(),
                 info.className(),
                 info.origin(),
@@ -87,6 +88,7 @@ public class ResponseLimiter {
     private TypeInfo minimal(TypeInfo info) {
         return new TypeInfo(
                 info.coordinate(),
+                info.jdkVersion(),
                 info.fqdn(),
                 info.className(),
                 info.origin(),
@@ -106,6 +108,7 @@ public class ResponseLimiter {
     private MethodResult compact(MethodResult result, List<MethodMatch> matches) {
         return new MethodResult(
                 result.coordinate(),
+                result.jdkVersion(),
                 result.fqdn(),
                 result.className(),
                 result.method(),

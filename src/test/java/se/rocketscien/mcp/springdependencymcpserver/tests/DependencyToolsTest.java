@@ -143,7 +143,7 @@ class DependencyToolsTest extends BaseApplicationTest {
             methods.add(new MemberInfo("m" + i, "void m" + i + "()", "()V", "public", "x".repeat(2000),
                                        List.of(), null));
         }
-        TypeInfo huge = new TypeInfo("demo:widget:1.0.0", "demo.Widget", "demo.Widget", "sources", "class",
+        TypeInfo huge = new TypeInfo("demo:widget:1.0.0", null, "demo.Widget", "demo.Widget", "sources", "class",
                                      "public class Widget", null, "doc", List.of(),
                                      List.of(), List.of(), methods, List.of(), List.of(), false);
 

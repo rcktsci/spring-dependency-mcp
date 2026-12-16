@@ -9,7 +9,8 @@ spring:
       server:
         protocol: STATELESS
         instructions: |
-          Inspect Java/Kotlin libraries by Maven coordinate (groupId:artifactId:version).
+          Inspect Java/Kotlin libraries by Maven coordinate (groupId:artifactId:version) or JDK LTS APIs
+          by jdkVersion (8, 11, 17, 21, 25). Pass exactly one of coordinate or jdkVersion.
 
           Rules:
           - Ask about the class you need; do not try to index whole jars.
@@ -37,3 +38,7 @@ dependency:
     max-javadoc-chars: 4096
     connect-timeout: 10s
     read-timeout: 60s
+
+jdk:
+  sources-base-url: ${JDK_SOURCES_BASE_URL:https://raw.githubusercontent.com/openjdk}
+  sources-dir: ${JDK_SOURCES_DIR:}

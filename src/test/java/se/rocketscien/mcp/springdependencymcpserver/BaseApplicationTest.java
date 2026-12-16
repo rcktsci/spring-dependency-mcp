@@ -28,6 +28,8 @@ public abstract class BaseApplicationTest {
     static void dependencyProperties(DynamicPropertyRegistry registry) {
         registry.add("dependency.local-repository", () -> FixtureRepository.repository().toString());
         registry.add("dependency.cache-dir", () -> FixtureRepository.cache().toString());
+        registry.add("jdk.sources-dir", () -> FixtureRepository.jdkSourcesDir().toString());
+        registry.add("jdk.sources-base-url", FixtureRepository::jdkSourcesBaseUrl);
     }
 
     @LocalServerPort

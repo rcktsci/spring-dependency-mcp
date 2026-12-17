@@ -159,7 +159,7 @@ The server speaks the stateless streamable HTTP transport and supports the MCP p
 ```json
 {
     "mcp": {
-        "dependency": {
+        "java-deps": {
             "type": "remote",
             "url": "http://<hostname>:8080/mcp",
             "enabled": true

@@ -1,6 +1,6 @@
 services:
   spring-dependency-mcp:
-    image: ghcr.io/rcktsci/spring-dependency-mcp:2026-12-16
+    image: ghcr.io/rcktsci/spring-dependency-mcp:2026-12-17
     pull_policy: always
     ports:
       - "8080:8080/tcp"
@@ -11,6 +11,7 @@ services:
     environment:
       DEPENDENCY_LOCAL_REPOSITORY: /m2
       DEPENDENCY_CACHE_DIR: /cache
+      JDK_SOURCES_DIR: /jdk-sources
     restart: unless-stopped
 
 volumes:

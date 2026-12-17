@@ -171,7 +171,7 @@ artifact cache:
 ```yaml
 services:
   spring-dependency-mcp:
-    image: ghcr.io/rcktsci/spring-dependency-mcp:2026-12-16
+    image: ghcr.io/rcktsci/spring-dependency-mcp:2026-12-17
     ports: ["8080:8080"]
     volumes:
       - ${M2_REPOSITORY:-./m2}:/m2:ro

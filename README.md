@@ -129,7 +129,7 @@ The image is published from `main` on every push as
 `ghcr.io/rcktsci/spring-dependency-mcp:<date>`, e.g. pull the latest release with:
 
 ```sh
-docker pull ghcr.io/rcktsci/spring-dependency-mcp:2026-12-16
+docker pull ghcr.io/rcktsci/spring-dependency-mcp:2026-12-17
 ```
 
 Compose mounts `${M2_REPOSITORY:-./m2}` read-only (your `.m2/repository`, or an empty folder) and a

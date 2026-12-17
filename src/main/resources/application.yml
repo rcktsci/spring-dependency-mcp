@@ -16,8 +16,10 @@ spring:
           - Ask about the class you need; do not try to index whole jars.
           - `introspect` first for the class source, then `introspect_method` for one method -
             you learn the exact names from the first answer.
-          - Answers are Java source text: method bodies are cut to ';', nested types are
-            shortened to "{ /* fqdn - call introspect */ }". `introspect_method` returns the
+          - Answers are Java source text: by default method bodies are cut to ';' and nested types
+            are shortened to "{ /* fqdn - call introspect */ }". For one class, pass
+            includeMethodBodies=true and/or expandNestedTypes=true to get bodies and nested types in
+            the same call instead of calling again per nested type. `introspect_method` returns the
             method source and, with bytecode=true, also raw JVM instructions and the descriptor.
           - Metadata-only answers start with "// origin: bytecode" or "// origin: signatures"
             (javadoc and annotations omitted); "// warning:" comments explain limitations.

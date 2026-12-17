@@ -147,4 +147,51 @@ class SourceAnalyzerTest {
     void unknownNestedTypeGivesNothing() {
         assertThat(analyzer.renderType(FixtureRepository.WIDGET_SOURCE, "demo.Widget$Nope")).isEmpty();
     }
+
+    @Test
+    void bothFlagsTrueForTopLevelTypeReturnTheFileVerbatim() {
+        String text = analyzer.renderType(FixtureRepository.WIDGET_SOURCE, "demo.Widget", true, true).orElseThrow();
+
+        assertThat(text).isEqualTo(FixtureRepository.WIDGET_SOURCE);
+    }
+
+    @Test
+    void bothFlagsTrueForTopLevelTypeSkipParsing() {
+        String unparsable = "package demo;\npublic class Broken { this is not java }\n";
+
+        assertThat(analyzer.renderType(unparsable, "demo.Broken", true, true)).contains(unparsable);
+    }
+
+    @Test
+    void includeMethodBodiesKeepsBodiesButShortensNestedTypes() {
+        String text = analyzer.renderType(FixtureRepository.WIDGET_SOURCE, "demo.Widget", true, false).orElseThrow();
+
+        assertThat(text).contains("this.name = name;");
+        assertThat(text).contains("return prefix + name.repeat(uses);");
+        assertThat(text).contains("public static final class Helper { /* demo.Widget$Helper - call introspect */ }");
+        assertThat(text).doesNotContain("int twice(int value)");
+    }
+
+    @Test
+    void expandNestedTypesExpandsNestedTypesButCutsBodies() {
+        String text = analyzer.renderType(FixtureRepository.WIDGET_SOURCE, "demo.Widget", false, true).orElseThrow();
+
+        assertThat(text).contains("public int twice(int value);");
+        assertThat(text).doesNotContain("value * 2");
+        assertThat(text).contains("public enum Mode {");
+        assertThat(text).contains("ON,");
+        assertThat(text).contains("public String render(String prefix);");
+        assertThat(text).doesNotContain("return prefix + name.repeat(uses);");
+    }
+
+    @Test
+    void nestedTargetWithBothFlagsIsExtractedNotReturnedAsWholeOuterFile() {
+        String text = analyzer.renderType(FixtureRepository.WIDGET_SOURCE, "demo.Widget$Helper", true, true)
+                .orElseThrow();
+
+        assertThat(text).contains("package demo;");
+        assertThat(text).contains("public int twice(int value) {");
+        assertThat(text).contains("return value * 2;");
+        assertThat(text).doesNotContain("class Widget");
+    }
 }

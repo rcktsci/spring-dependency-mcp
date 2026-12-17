@@ -51,6 +51,14 @@ public class SourceAnalyzer {
      * {@code { /* fqdn - call introspect *&#47; }}.
      */
     public Optional<String> renderType(String source, String binaryName) {
+        return renderType(source, binaryName, false, false);
+    }
+
+    public Optional<String> renderType(String source, String binaryName,
+                                       boolean includeMethodBodies, boolean expandNestedTypes) {
+        if (includeMethodBodies && expandNestedTypes && TypeNames.nestedChain(binaryName).size() == 1) {
+            return Optional.of(source);
+        }
         ParseResult<CompilationUnit> parsed = javaParser.parse(source);
         if (parsed.getResult().isEmpty()) {
             return Optional.empty();
@@ -68,7 +76,7 @@ public class SourceAnalyzer {
         int targetStart = withPrecedingJavadocStart(source, offset(source, range.begin));
         int targetEnd = offset(source, range.end) + 1;
         List<Replacement> replacements = new ArrayList<>();
-        collectReplacements(target, source, binaryName, replacements);
+        collectReplacements(target, source, binaryName, replacements, includeMethodBodies, expandNestedTypes);
         String targetText = applyReplacements(
                 source.substring(targetStart, targetEnd), replacements, targetStart);
         if (TypeNames.nestedChain(binaryName).size() > 1) {
@@ -178,25 +186,37 @@ public class SourceAnalyzer {
     }
 
     private static void collectReplacements(TypeDeclaration<?> type, String source, String binaryName,
-                                            List<Replacement> replacements) {
+                                            List<Replacement> replacements,
+                                            boolean includeMethodBodies, boolean expandNestedTypes) {
         for (BodyDeclaration<?> member : type.getMembers()) {
             if (member instanceof MethodDeclaration method) {
-                method.getBody().ifPresent(body ->
-                        cutBlockToSemicolon(source, body.getRange().orElseThrow(), replacements));
+                if (!includeMethodBodies) {
+                    method.getBody().ifPresent(body ->
+                            cutBlockToSemicolon(source, body.getRange().orElseThrow(), replacements));
+                }
             } else if (member instanceof ConstructorDeclaration constructor) {
-                cutBlockToSemicolon(source, constructor.getBody().getRange().orElseThrow(), replacements);
+                if (!includeMethodBodies) {
+                    cutBlockToSemicolon(source, constructor.getBody().getRange().orElseThrow(), replacements);
+                }
             } else if (member instanceof CompactConstructorDeclaration compact) {
-                cutBlockToSemicolon(source, compact.getBody().getRange().orElseThrow(), replacements);
+                if (!includeMethodBodies) {
+                    cutBlockToSemicolon(source, compact.getBody().getRange().orElseThrow(), replacements);
+                }
             } else if (member instanceof TypeDeclaration<?> nested) {
-                int[] braces = blockBraces(source, nested);
-                if (braces != null) {
-                    String fqdn = binaryName + "$" + nested.getNameAsString();
-                    replacements.add(new Replacement(braces[0], braces[1],
-                            "{ /* " + fqdn + " - call introspect */ }"));
+                if (expandNestedTypes) {
+                    collectReplacements(nested, source, binaryName + "$" + nested.getNameAsString(),
+                            replacements, includeMethodBodies, true);
+                } else {
+                    int[] braces = blockBraces(source, nested);
+                    if (braces != null) {
+                        String fqdn = binaryName + "$" + nested.getNameAsString();
+                        replacements.add(new Replacement(braces[0], braces[1],
+                                "{ /* " + fqdn + " - call introspect */ }"));
+                    }
                 }
             }
         }
-        if (type instanceof EnumDeclaration enumDeclaration) {
+        if (!(includeMethodBodies && expandNestedTypes) && type instanceof EnumDeclaration enumDeclaration) {
             for (EnumConstantDeclaration entry : enumDeclaration.getEntries()) {
                 if (!entry.getClassBody().isEmpty()) {
                     int[] braces = blockBraces(source, entry);

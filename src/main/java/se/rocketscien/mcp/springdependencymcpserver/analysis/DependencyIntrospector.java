@@ -41,6 +41,11 @@ public class DependencyIntrospector {
     }
 
     public String introspect(ArtifactCoordinate coordinate, String fqdn) {
+        return introspect(coordinate, fqdn, false, false);
+    }
+
+    public String introspect(ArtifactCoordinate coordinate, String fqdn,
+                             boolean includeMethodBodies, boolean expandNestedTypes) {
         Path binaryJar = resolver.resolveJar(coordinate);
         Path sourcesJar = resolver.resolveSources(coordinate);
         try (ArtifactJar binary = ArtifactJar.open(binaryJar, properties.limits());
@@ -56,7 +61,8 @@ public class DependencyIntrospector {
                     warnings.add("The sources jar has no " + sourceEntry
                             + " - binary and sources versions may differ; showing bytecode");
                 } else {
-                    Optional<String> rendered = sourceAnalyzer.renderType(source, binaryName);
+                    Optional<String> rendered = sourceAnalyzer.renderType(
+                            source, binaryName, includeMethodBodies, expandNestedTypes);
                     if (rendered.isPresent()) {
                         return JavaTextRenderer.withWarnings(rendered.get(), warnings);
                     }
@@ -66,6 +72,12 @@ public class DependencyIntrospector {
                 warnings.add("No sources jar is published; showing bytecode metadata (no javadoc)");
             }
 
+            if (includeMethodBodies) {
+                warnings.add("Method bodies are unavailable without sources");
+            }
+            if (expandNestedTypes) {
+                warnings.add("Nested types cannot be expanded without sources");
+            }
             byte[] classBytes = binary.readBytes(TypeNames.classEntryName(binaryName));
             if (classBytes == null) {
                 throw new ArtifactException("Class '" + fqdn + "' is in the sources jar but not in the binary jar of "

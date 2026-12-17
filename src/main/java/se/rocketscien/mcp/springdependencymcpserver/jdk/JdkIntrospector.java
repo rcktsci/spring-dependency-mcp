@@ -44,18 +44,30 @@ public class JdkIntrospector {
     }
 
     public String introspect(JdkVersion version, String fqdn) {
+        return introspect(version, fqdn, false, false);
+    }
+
+    public String introspect(JdkVersion version, String fqdn,
+                             boolean includeMethodBodies, boolean expandNestedTypes) {
         JdkCatalog.Entry entry = requireEntry(version, fqdn);
         List<String> warnings = new ArrayList<>();
 
         Optional<String> source = sourceRepository.source(version, entry, warnings);
         if (source.isPresent()) {
-            Optional<String> rendered = sourceAnalyzer.renderType(source.get(), entry.binaryName());
+            Optional<String> rendered = sourceAnalyzer.renderType(
+                    source.get(), entry.binaryName(), includeMethodBodies, expandNestedTypes);
             if (rendered.isPresent()) {
                 return JavaTextRenderer.withWarnings(rendered.get(), warnings);
             }
             warnings.add("Cannot parse the source of " + entry.binaryName() + "; showing JDK API signatures");
         }
 
+        if (includeMethodBodies) {
+            warnings.add("Method bodies are unavailable without sources");
+        }
+        if (expandNestedTypes) {
+            warnings.add("Nested types cannot be expanded without sources");
+        }
         TypeInfo signatures = bytecodeAnalyzer.describe(null, fqdn, catalog.signatureBytes(entry));
         warnings.add(signatureWarning(version));
         return JavaTextRenderer.renderBytecodeType(signatures, "signatures", warnings);

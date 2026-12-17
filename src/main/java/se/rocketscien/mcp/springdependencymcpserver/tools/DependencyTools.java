@@ -26,22 +26,28 @@ public class DependencyTools {
             name = "introspect",
             description = "Returns the Java source of one type of a Java/Kotlin library by Maven coordinate, or of "
                     + "one type of a JDK LTS API by jdkVersion, without adding anything to a project: package, "
-                    + "imports, javadoc, annotations, modifiers, fields, constructors, methods and nested types, "
-                    + "with method bodies omitted (cut to ';') and nested types shortened to a body comment. Nested "
-                    + "types are not expanded - call introspect again with the nested FQDN when you need their "
-                    + "source."
+                    + "imports, javadoc, annotations, modifiers, fields, constructors, methods and nested types. "
+                    + "By default method and constructor bodies are cut to ';' and nested types are shortened to "
+                    + "{ /* fqdn - call introspect */ }; set includeMethodBodies=true and/or expandNestedTypes=true "
+                    + "to get them in the same call."
     )
     public Object introspect(
             @ToolParam(description = "Maven coordinate: groupId:artifactId:version. Pass exactly one of coordinate or "
                     + "jdkVersion", required = false) String coordinate,
             @ToolParam(description = "JDK LTS version: 8, 11, 17, 21 or 25. Pass exactly one of coordinate or "
                     + "jdkVersion", required = false) Integer jdkVersion,
-            @ToolParam(description = "Fully qualified class name, e.g. a.b.Outer or a.b.Outer$Inner") String fqdn) {
+            @ToolParam(description = "Fully qualified class name, e.g. a.b.Outer or a.b.Outer$Inner") String fqdn,
+            @ToolParam(description = "Keep method and constructor bodies instead of cutting them to ';' (default false)",
+                    required = false) Boolean includeMethodBodies,
+            @ToolParam(description = "Expand nested types recursively into full source instead of shortening them to a "
+                    + "comment (default false)", required = false) Boolean expandNestedTypes) {
         try {
             requireExactlyOne(coordinate, jdkVersion);
+            boolean bodies = Boolean.TRUE.equals(includeMethodBodies);
+            boolean nested = Boolean.TRUE.equals(expandNestedTypes);
             String text = jdkVersion != null
-                    ? jdkIntrospector.introspect(JdkVersion.of(jdkVersion), fqdn)
-                    : introspector.introspect(ArtifactCoordinate.parse(coordinate), fqdn);
+                    ? jdkIntrospector.introspect(JdkVersion.of(jdkVersion), fqdn, bodies, nested)
+                    : introspector.introspect(ArtifactCoordinate.parse(coordinate), fqdn, bodies, nested);
             return limiter.fit(text);
         } catch (ArtifactException e) {
             return Map.of("error", e.getMessage());

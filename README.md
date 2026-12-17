@@ -11,8 +11,11 @@ whole jars.
 - Bounded downloads (size limit, timeouts, sha1 verification, disk cache) and bounded reads
   (per-entry and total uncompressed limits) - no POMs, no transitive dependencies, no zip bombs
 - Sources jar preferred: `introspect` returns the type's Java source text - package, imports,
-  javadoc, annotations, modifiers, fields, constructors, methods (bodies cut to `;`) and shortened
-  nested types; `introspect_method` returns the exact source bodies of matching overloads
+  javadoc, annotations, modifiers, fields, constructors, methods and nested types. By default method
+  bodies are cut to `;` and nested types are shortened to `{ /* fqdn - call introspect */ }`;
+  optional `includeMethodBodies` keeps bodies and `expandNestedTypes` expands nested types, both
+  `true` on a top-level type return the `.java` file verbatim. `introspect_method` returns the exact
+  source bodies of matching overloads
 - Bytecode fallback through the JDK Class-File API: a Java-like stub labeled
   `// origin: bytecode, javadoc/annotations omitted` when sources are missing
 - Raw JVM disassembly (opcodes, offsets, resolved references, exception table) plus descriptor on request
@@ -20,8 +23,8 @@ whole jars.
   Java source text from the image's bundled source archive or running JDK `src.zip`; API-signature
   stubs labeled `// origin: signatures, javadoc/annotations omitted` when no source is available;
   raw bytecode only for the JDK the server runs on
-- Nested types are listed but not expanded: shortened to `{ /* fqdn - call introspect */ }` -
-  introspecting them is another call
+- Nested types are not expanded by default: shortened to `{ /* fqdn - call introspect */ }` -
+  introspecting them is another call or `expandNestedTypes=true`
 - Deterministic plain-text answers with a response size limit (no JSON wrapper for success)
 - Transport: stateless Streamable HTTP
 - No database, no auth, no UI: read-only introspection, its only state is the artifact cache
@@ -40,13 +43,19 @@ Inspects one type of a Java/Kotlin library by Maven coordinate or one type of a 
 imports, javadoc, annotations, modifiers, fields, constructors, methods and nested types. Method
 and constructor bodies are omitted (cut to `;`); nested types are shortened to
 `{ /* fqdn - call introspect */ }` - call `introspect` again with the nested FQDN when you need
-their source. Without sources a Java-like stub built from bytecode is returned, labeled as such.
+their source, or pass `includeMethodBodies=true` / `expandNestedTypes=true` to get bodies and
+nested types in one call. Without sources a Java-like stub built from bytecode is returned, labeled as such.
 
-| Parameter    | Type    | Required | Description                                                                                                        |
-|--------------|---------|----------|--------------------------------------------------------------------------------------------------------------------|
-| `coordinate` | string  | no       | Maven coordinate: `groupId:artifactId:version`. Pass exactly one of `coordinate` or `jdkVersion`                    |
-| `jdkVersion` | integer (enum) | no       | JDK LTS version, JSON Schema enum `8`, `11`, `17`, `21`, `25`. Pass exactly one of `coordinate` or `jdkVersion`                   |
-| `fqdn`       | string  | yes      | Fully qualified class name, e.g. `com.fasterxml.jackson.databind.ObjectMapper`. Nested classes: `a.b.Outer.Inner` or `a.b.Outer$Inner` |
+| Parameter             | Type    | Required | Description                                                                                                        |
+|-----------------------|---------|----------|--------------------------------------------------------------------------------------------------------------------|
+| `coordinate`          | string  | no       | Maven coordinate: `groupId:artifactId:version`. Pass exactly one of `coordinate` or `jdkVersion`                    |
+| `jdkVersion`          | integer (enum) | no | JDK LTS version, JSON Schema enum `8`, `11`, `17`, `21`, `25`. Pass exactly one of `coordinate` or `jdkVersion`  |
+| `fqdn`                | string  | yes      | Fully qualified class name, e.g. `com.fasterxml.jackson.databind.ObjectMapper`. Nested classes: `a.b.Outer.Inner` or `a.b.Outer$Inner` |
+| `includeMethodBodies` | boolean | no       | Keep method and constructor bodies instead of cutting them to `;` (default `false`)                                 |
+| `expandNestedTypes`   | boolean | no       | Expand nested types recursively into full source instead of shortening them (default `false`)                       |
+
+With both flags `true` on a top-level class the `.java` source is returned verbatim (no parsing).
+Without sources both flags add a `// warning:` that bodies/nested types are unavailable.
 
 ### `introspect_method`
 
@@ -73,7 +82,7 @@ the disassembled JVM instructions and the descriptor.
 Successful answers are plain text, not JSON:
 
 - `introspect` returns Java source with method bodies cut to `;` and nested types shortened to
-  `{ /* fqdn - call introspect */ }`:
+  `{ /* fqdn - call introspect */ }` (unless `includeMethodBodies` / `expandNestedTypes` are set):
   ```java
   public class Widget<T extends Comparable<T>> {
       /** Renders the widget. */

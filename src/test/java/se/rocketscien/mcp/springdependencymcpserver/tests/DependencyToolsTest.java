@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import se.rocketscien.mcp.springdependencymcpserver.BaseApplicationTest;
+import se.rocketscien.mcp.springdependencymcpserver.testsupport.FixtureRepository;
 import se.rocketscien.mcp.springdependencymcpserver.tools.ResponseLimiter;
 
 class DependencyToolsTest extends BaseApplicationTest {
@@ -162,5 +163,50 @@ class DependencyToolsTest extends BaseApplicationTest {
 
         assertThat(fitted).contains("[truncated");
         assertThat(fitted.length()).isLessThan(300_000);
+    }
+
+    @Test
+    void introspectCanIncludeMethodBodiesInTheSameCall() {
+        String text = callToolText("introspect", Map.of(
+                "coordinate", "demo:widget:1.0.0", "fqdn", "demo.Widget", "includeMethodBodies", true));
+
+        assertThat(text).contains("this.name = name;");
+        assertThat(text).contains("return prefix + name.repeat(uses);");
+        assertThat(text).contains("public static final class Helper { /* demo.Widget$Helper - call introspect */ }");
+        assertThat(text).doesNotContain("int twice(int value)");
+    }
+
+    @Test
+    void introspectCanExpandNestedTypesInTheSameCall() {
+        String text = callToolText("introspect", Map.of(
+                "coordinate", "demo:widget:1.0.0", "fqdn", "demo.Widget", "expandNestedTypes", true));
+
+        assertThat(text).contains("public int twice(int value);");
+        assertThat(text).doesNotContain("value * 2");
+        assertThat(text).contains("public enum Mode {");
+        assertThat(text).contains("ON,");
+        assertThat(text).doesNotContain("return prefix + name.repeat(uses);");
+    }
+
+    @Test
+    void introspectWithBothFlagsReturnsFullSource() {
+        String text = callToolText("introspect", Map.of(
+                "coordinate", "demo:widget:1.0.0", "fqdn", "demo.Widget",
+                "includeMethodBodies", true, "expandNestedTypes", true));
+
+        assertThat(text).isEqualTo(FixtureRepository.WIDGET_SOURCE);
+        assertThat(text).contains("return prefix + name.repeat(uses);");
+        assertThat(text).contains("return value * 2;");
+        assertThat(text).contains("enum Mode {");
+        assertThat(text).doesNotContain("- call introspect");
+    }
+
+    @Test
+    void bytecodeFallbackWarnsWhenBodiesAreRequested() {
+        String text = callToolText("introspect", Map.of(
+                "coordinate", "demo:binary-only:1.0.0", "fqdn", "demo.Widget", "includeMethodBodies", true));
+
+        assertThat(text).startsWith("// origin: bytecode, javadoc/annotations omitted");
+        assertThat(text).contains("// warning: Method bodies are unavailable without sources");
     }
 }

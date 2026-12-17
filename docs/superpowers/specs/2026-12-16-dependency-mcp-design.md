@@ -96,10 +96,12 @@ Returns the requested type as Java source text, as close to the original `.java`
 
 - `package` and `import` statements, the type's javadoc and annotations, modifiers, type parameters,
   extends/implements/permits, fields, constructors, methods, enum constants, record components.
-- Method and constructor bodies are omitted: the body block is replaced by `;`.
-- Nested types are shortened by variant C: their header, javadoc, annotations and modifiers stay,
-  the body becomes `{ /* <binary fqdn> - call introspect */ }`. The agent calls `introspect` again
-  with the nested FQDN when it needs the nested type's source.
+- Method and constructor bodies are omitted: the body block is replaced by `;`, unless
+  `includeMethodBodies=true`.
+- Nested types are shortened by default: their header, javadoc, annotations and modifiers stay,
+  the body becomes `{ /* <binary fqdn> - call introspect */ }`. `expandNestedTypes=true` expands
+  them recursively in the same answer; `includeMethodBodies` applies to their bodies too. With
+  both flags `true` on a top-level type the `.java` source is returned verbatim, without parsing.
 - Without sources a Java-like stub is built from class-file metadata with the first line
   `// origin: bytecode, javadoc/annotations omitted` (or `signatures` for a JDK without source).
 - `fqdn` accepts both `a.b.Outer.Inner` and `a.b.Outer$Inner` (normalized to the binary name).

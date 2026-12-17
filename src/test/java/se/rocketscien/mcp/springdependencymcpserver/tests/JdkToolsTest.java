@@ -112,6 +112,47 @@ class JdkToolsTest extends BaseApplicationTest {
     }
 
     @Test
+    void includeMethodBodiesAndExpandNestedTypesReturnFullSourceInOneCall() {
+        String full = callToolText("introspect", Map.of(
+                "jdkVersion", 25, "fqdn", "java.util.List",
+                "includeMethodBodies", true, "expandNestedTypes", true));
+        assertThat(full).contains("return (List<E>) ImmutableCollections.EMPTY_LIST;");
+        assertThat(full).contains("static <E> List<E> of(E e1) {");
+        assertThat(full).doesNotContain("- call introspect");
+
+        String fixture = callToolText("introspect", Map.of(
+                "jdkVersion", 11, "fqdn", "java.util.List",
+                "includeMethodBodies", true, "expandNestedTypes", true));
+        assertThat(fixture).isEqualTo(se.rocketscien.mcp.springdependencymcpserver.testsupport.FixtureRepository.JDK_LIST_11_SOURCE);
+    }
+
+    @Test
+    void metadataFallbackWarnsWhenBodiesOrNestedTypesAreRequested() {
+        String text = callToolText("introspect", Map.of(
+                "jdkVersion", 8, "fqdn", "java.util.List",
+                "includeMethodBodies", true, "expandNestedTypes", true));
+
+        assertThat(text).startsWith("// origin: signatures, javadoc/annotations omitted");
+        assertThat(text).contains("// warning: Method bodies are unavailable without sources");
+        assertThat(text).contains("// warning: Nested types cannot be expanded without sources");
+    }
+
+    @Test
+    void exposesIntrospectOptionsInTheToolSchema() {
+        JsonNode introspect = null;
+        for (JsonNode tool : listTools()) {
+            if (tool.path("name").asText().equals("introspect")) {
+                introspect = tool;
+            }
+        }
+        JsonNode properties = introspect.path("inputSchema").path("properties");
+        assertThat(properties.has("includeMethodBodies")).isTrue();
+        assertThat(properties.has("expandNestedTypes")).isTrue();
+        assertThat(properties.path("includeMethodBodies").path("type").asText()).isEqualTo("boolean");
+        assertThat(properties.path("expandNestedTypes").path("type").asText()).isEqualTo("boolean");
+    }
+
+    @Test
     void requiresExactlyOneOfCoordinateAndJdkVersion() {
         JsonNode neither = callTool("introspect", Map.of("fqdn", "java.util.List"));
         assertThat(neither.path("error").asText()).contains("exactly one");

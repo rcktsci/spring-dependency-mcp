@@ -31,8 +31,11 @@ introspect(coordinate="com.fasterxml.jackson.core:jackson-databind:2.20.0",
 Returns the type as Java source: `package`, imports, javadoc, annotations, modifiers, fields,
 constructors, methods and nested types. Method and constructor bodies are cut to `;`.
 
-- Nested types are shortened to `{ /* a.b.Outer$Inner - call introspect */ }`. To see one, call
-  `introspect` again with its FQDN (`a.b.Outer$Inner` or `a.b.Outer.Inner` - both are accepted).
+- Nested types are shortened to `{ /* a.b.Outer$Inner - call introspect */ }`. To see one in a
+  separate call use its FQDN (`a.b.Outer$Inner` or `a.b.Outer.Inner` - both are accepted), or pass
+  `includeMethodBodies=true` (keep method/constructor bodies) and/or `expandNestedTypes=true`
+  (expand nested types recursively) to get everything in one call; both `true` return the `.java`
+  file verbatim.
 - When the artifact has no sources jar, a Java-like stub from bytecode is returned; its first line
   is `// origin: bytecode, javadoc/annotations omitted`. Generic details may be approximate.
   Read the `// warning:` comments.

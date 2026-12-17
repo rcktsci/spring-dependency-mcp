@@ -14,52 +14,53 @@ import se.rocketscien.mcp.springdependencymcpserver.BaseApplicationTest;
 class JdkToolsTest extends BaseApplicationTest {
 
     @Test
-    void introspectsTheRunningJdkFromItsSourceArchive() {
-        JsonNode answer = callTool("introspect", Map.of("jdkVersion", 25, "fqdn", "java.util.List"));
+    void introspectsTheRunningJdkAsJavaSource() {
+        String text = callToolText("introspect", Map.of("jdkVersion", 25, "fqdn", "java.util.List"));
 
-        assertThat(answer.path("jdkVersion").asInt()).isEqualTo(25);
-        assertThat(answer.path("coordinate").isMissingNode()).isTrue();
-        assertThat(answer.path("origin").asText()).isEqualTo("sources");
-        assertThat(answer.path("kind").asText()).isEqualTo("interface");
-        assertThat(answer.path("declaration").asText()).contains("interface List");
-        assertThat(answer.path("methods").toString()).contains("size");
-        assertThat(names(answer.path("methods"))).contains("of");
+        assertThat(text).startsWith("package java.util;");
+        assertThat(text).contains("/**");
+        assertThat(text).contains("public interface List<E> extends SequencedCollection<E> {");
+        assertThat(text).contains("int size();");
+        assertThat(text).contains("default void sort(Comparator<? super E> c);");
+        assertThat(text).doesNotContain("return (List<E>)", "return new ImmutableCollections", "return ImmutableCollections");
     }
 
     @Test
     void prefersPreloadedJdkSourceArchives() {
-        JsonNode answer = callTool("introspect", Map.of("jdkVersion", 21, "fqdn", "java.util.List"));
+        String text = callToolText("introspect", Map.of("jdkVersion", 21, "fqdn", "java.util.List"));
 
-        assertThat(answer.path("jdkVersion").asInt()).isEqualTo(21);
-        assertThat(answer.path("origin").asText()).isEqualTo("sources");
-        assertThat(answer.path("javadoc").asText()).contains("Preloaded JDK 21 List fixture");
-        assertThat(names(answer.path("methods"))).containsExactly("size");
+        assertThat(text).startsWith("package java.util;");
+        assertThat(text).contains("/** Preloaded JDK 21 List fixture. */");
+        assertThat(text).contains("public interface List<E> {");
+        assertThat(text).contains("int size();");
     }
 
     @Test
     void downloadsOneSourceFileForANonRunningJdk() {
-        JsonNode answer = callTool("introspect", Map.of("jdkVersion", 11, "fqdn", "java.util.List"));
+        String text = callToolText("introspect", Map.of("jdkVersion", 11, "fqdn", "java.util.List"));
 
-        assertThat(answer.path("jdkVersion").asInt()).isEqualTo(11);
-        assertThat(answer.path("origin").asText()).isEqualTo("sources");
-        assertThat(answer.path("javadoc").asText()).contains("Downloaded JDK 11 List fixture");
+        assertThat(text).startsWith("package java.util;");
+        assertThat(text).contains("/** Downloaded JDK 11 List fixture. */");
+        assertThat(text).contains("int size();");
     }
 
     @Test
-    void fallsBackToJdkApiSignaturesWhenNoSourceIsAvailable() {
-        JsonNode answer = callTool("introspect", Map.of("jdkVersion", 8, "fqdn", "java.util.List"));
+    void fallsBackToJdkApiSignatureStubsWhenNoSourceIsAvailable() {
+        String text = callToolText("introspect", Map.of("jdkVersion", 8, "fqdn", "java.util.List"));
 
-        assertThat(answer.path("origin").asText()).isEqualTo("signatures");
-        assertThat(answer.path("warnings").toString()).contains("JDK 8 API signatures");
-        assertThat(answer.path("declaration").asText()).contains("interface List");
-        assertThat(names(answer.path("methods"))).contains("size").doesNotContain("of");
+        assertThat(text).startsWith("// origin: signatures, javadoc/annotations omitted");
+        assertThat(text).contains("// warning: Showing JDK 8 API signatures");
+        assertThat(text).contains("package java.util;");
+        assertThat(text).contains("interface List");
+        assertThat(text).contains("int size();");
+        assertThat(text).doesNotContain(" of(");
     }
 
     @Test
     void knowsWhichClassesBelongToWhichJdkVersion() {
-        JsonNode present = callTool("introspect", Map.of("jdkVersion", 17, "fqdn", "java.lang.Record"));
-        assertThat(present.path("origin").asText()).isEqualTo("signatures");
-        assertThat(present.path("declaration").asText()).contains("class Record");
+        String present = callToolText("introspect", Map.of("jdkVersion", 17, "fqdn", "java.lang.Record"));
+        assertThat(present).startsWith("// origin: signatures, javadoc/annotations omitted");
+        assertThat(present).contains("class Record");
 
         JsonNode absent = callTool("introspect", Map.of("jdkVersion", 11, "fqdn", "java.lang.Record"));
         assertThat(absent.path("error").asText()).contains("not part of the JDK 11 API");
@@ -67,45 +68,56 @@ class JdkToolsTest extends BaseApplicationTest {
 
     @Test
     void introspectMethodReturnsSourceAndBytecodeForTheRunningJdk() {
-        JsonNode answer = callTool("introspect_method", Map.of(
+        String text = callToolText("introspect_method", Map.of(
                 "jdkVersion", 25, "fqdn", "java.util.List", "method", "of", "bytecode", true));
 
-        assertThat(answer.path("origin").asText()).isEqualTo("sources");
-        assertThat(answer.path("matches").size()).isGreaterThan(5);
-        JsonNode first = answer.path("matches").path(0);
-        assertThat(first.path("source").asText()).isNotEmpty();
-        assertThat(first.path("descriptor").asText()).startsWith("(");
-        assertThat(first.path("bytecode").asText()).isNotEmpty();
+        assertThat(text).contains("static <E> List<E> of(");
+        assertThat(text).contains("// bytecode:");
+        assertThat(text).contains("// descriptor:");
+        assertThat(text.split("// bytecode:", -1).length - 1).isGreaterThan(5);
+    }
+
+    @Test
+    void matchesGenericParametersByErasureInSourceMethods() {
+        String text = callToolText("introspect_method", Map.of(
+                "jdkVersion", 25, "fqdn", "java.util.List", "method", "of(java.lang.Object)"));
+
+        assertThat(text).contains("static <E> List<E> of(E e1)");
+        assertThat(text).doesNotContain("// origin: signatures");
     }
 
     @Test
     void introspectMethodForAnotherJdkHasNoBytecode() {
-        JsonNode answer = callTool("introspect_method", Map.of(
+        String text = callToolText("introspect_method", Map.of(
                 "jdkVersion", 8, "fqdn", "java.util.List", "method", "size", "bytecode", true));
 
-        assertThat(answer.path("origin").asText()).isEqualTo("signatures");
-        assertThat(answer.path("warnings").toString()).contains("Bytecode is only available for the running JDK");
-        assertThat(answer.path("matches").size()).isEqualTo(1);
-        assertThat(answer.path("matches").path(0).path("signature").asText()).contains("int size()");
+        assertThat(text).startsWith("// origin: signatures, javadoc/annotations omitted");
+        assertThat(text).contains("// warning: Bytecode is only available for the running JDK");
+        assertThat(text).contains("int size();");
+        assertThat(text).doesNotContain("// bytecode:");
+    }
+
+    @Test
+    void exposesJdkVersionAsNumericEnumInEveryToolSchema() {
+        JsonNode tools = listTools();
+
+        assertThat(tools.size()).isEqualTo(2);
+        for (JsonNode tool : tools) {
+            JsonNode jdkVersion = tool.path("inputSchema").path("properties").path("jdkVersion");
+            assertThat(jdkVersion.path("type").asText()).as(tool.path("name").asText()).isEqualTo("integer");
+            List<Integer> values = new ArrayList<>();
+            jdkVersion.path("enum").forEach(value -> values.add(value.asInt()));
+            assertThat(values).as(tool.path("name").asText()).containsExactly(8, 11, 17, 21, 25);
+        }
     }
 
     @Test
     void requiresExactlyOneOfCoordinateAndJdkVersion() {
         JsonNode neither = callTool("introspect", Map.of("fqdn", "java.util.List"));
-        assertThat(neither.path("error").asText()).contains("exactly one")
-                .as("message: %s", neither.path("error").asText());
+        assertThat(neither.path("error").asText()).contains("exactly one");
 
         JsonNode both = callTool("introspect", Map.of(
                 "coordinate", "demo:widget:1.0.0", "jdkVersion", 25, "fqdn", "java.util.List"));
         assertThat(both.path("error").asText()).contains("exactly one");
-
-        JsonNode unsupported = callTool("introspect", Map.of("jdkVersion", 9, "fqdn", "java.util.List"));
-        assertThat(unsupported.path("error").asText()).contains("Unsupported jdkVersion 9");
-    }
-
-    private static List<String> names(JsonNode array) {
-        List<String> result = new ArrayList<>();
-        array.forEach(node -> result.add(node.path("name").asText()));
-        return result;
     }
 }

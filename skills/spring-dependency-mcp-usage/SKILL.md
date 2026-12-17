@@ -19,6 +19,8 @@ Artifacts come from the local Maven repository first and are downloaded from Mav
 A JDK LTS API is inspected the same way with `jdkVersion=8|11|17|21|25` instead of `coordinate`.
 Pass exactly one of `coordinate` or `jdkVersion`.
 
+Successful answers are Java source text (not JSON).
+
 ### Looking at a class
 
 ```
@@ -26,13 +28,14 @@ introspect(coordinate="com.fasterxml.jackson.core:jackson-databind:2.20.0",
            fqdn="com.fasterxml.jackson.databind.ObjectMapper")
 ```
 
-Returns the declaration, javadoc, imports, fields, constructors, methods (signatures only) and the
-names of nested types.
+Returns the type as Java source: `package`, imports, javadoc, annotations, modifiers, fields,
+constructors, methods and nested types. Method and constructor bodies are cut to `;`.
 
-- Nested types are only listed. To see one, call `introspect` again with its FQDN:
-  `a.b.Outer$Inner` (or `a.b.Outer.Inner` - both are accepted).
-- When the artifact has no sources jar, `origin` is `bytecode`: javadoc and imports are absent and
-  generic details may be approximate. Read the `warnings`.
+- Nested types are shortened to `{ /* a.b.Outer$Inner - call introspect */ }`. To see one, call
+  `introspect` again with its FQDN (`a.b.Outer$Inner` or `a.b.Outer.Inner` - both are accepted).
+- When the artifact has no sources jar, a Java-like stub from bytecode is returned; its first line
+  is `// origin: bytecode, javadoc/annotations omitted`. Generic details may be approximate.
+  Read the `// warning:` comments.
 
 ### Looking at a JDK class
 
@@ -40,10 +43,9 @@ names of nested types.
 introspect(jdkVersion=17, fqdn="java.util.List")
 ```
 
-- `origin: sources` means the JDK source of that release was used (javadoc and imports present).
-- `origin: signatures` means only the release's API signatures were available: no javadoc, no
-  method bodies; the signature is still exact for that JDK version.
-- The answer carries `jdkVersion` instead of `coordinate`.
+- Full source of that JDK release when its source archive is available (javadoc and imports present).
+- Without source, a stub starting with `// origin: signatures, javadoc/annotations omitted` is
+  returned: exact API signatures for that JDK version, but no javadoc and no method bodies.
 
 ### Looking at a method
 
@@ -54,18 +56,19 @@ introspect_method(coordinate="com.fasterxml.jackson.core:jackson-databind:2.20.0
                   bytecode=true)
 ```
 
-- Every overload is returned. Narrow them with parameter types: `method="render(java.lang.String)"`.
-- With a sources jar, each match carries the full source body in `source`.
-- `bytecode=true` adds the JVM instructions in `bytecode`: offsets, resolved references and the
-  exception table. Use it when the source is missing or when you need what the compiler actually
-  emitted. For a JDK type bytecode is available only for the running JDK (25).
+- Every overload is returned as Java source (javadoc, annotations, signature and body), separated
+  by blank lines. Narrow them with parameter types: `method="render(java.lang.String)"`.
+- `bytecode=true` appends a `// bytecode:` block to each overload with the descriptor and the raw
+  JVM instructions (offsets, resolved references, exception table). Use it when the source is
+  missing or when you need what the compiler actually emitted. For a JDK type bytecode is available
+  only for the running JDK (25).
 - Kotlin classes are marked by a warning: their bytecode metadata and bodies are approximations.
 
 ### Rules
 
 - Ask for the class you need; do not try to enumerate whole jars.
 - `introspect` first, then `introspect_method` - you learn the exact names from the first answer.
-- An answer with `error` is the answer to your request: fix the coordinate or the FQDN instead of
-  retrying it unchanged.
-- `truncated: true` means the answer was cut to the size limit: request less (one nested type, one
-  method) instead of repeating the same call.
+- An answer with `error` (JSON) is the answer to your request: fix the coordinate or the FQDN
+  instead of retrying it unchanged.
+- A trailing `… [truncated N chars]` means the answer hit the size limit: request less (one nested
+  type, one method) instead of repeating the same call.

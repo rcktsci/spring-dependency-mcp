@@ -2,18 +2,13 @@ package se.rocketscien.mcp.springdependencymcpserver.tests;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 
 import tools.jackson.databind.JsonNode;
-import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import se.rocketscien.mcp.springdependencymcpserver.BaseApplicationTest;
-import se.rocketscien.mcp.springdependencymcpserver.analysis.model.MemberInfo;
-import se.rocketscien.mcp.springdependencymcpserver.analysis.model.TypeInfo;
 import se.rocketscien.mcp.springdependencymcpserver.tools.ResponseLimiter;
 
 class DependencyToolsTest extends BaseApplicationTest {
@@ -22,103 +17,129 @@ class DependencyToolsTest extends BaseApplicationTest {
     private ResponseLimiter limiter;
 
     @Test
-    void introspectsATypeFromTheSourcesJar() {
-        JsonNode answer = callTool("introspect", Map.of("coordinate", "demo:widget:1.0.0", "fqdn", "demo.Widget"));
+    void introspectsATypeAsJavaSource() {
+        String text = callToolText("introspect", Map.of("coordinate", "demo:widget:1.0.0", "fqdn", "demo.Widget"));
 
-        assertThat(answer.path("origin").asText()).isEqualTo("sources");
-        assertThat(answer.path("kind").asText()).isEqualTo("class");
-        assertThat(answer.path("declaration").asText()).contains("class Widget");
-        assertThat(answer.path("javadoc").asText()).contains("A widget used by the tests");
-        assertThat(names(answer.path("methods"))).contains("render", "print");
-        assertThat(names(answer.path("innerClasses"))).containsExactly("Helper", "Mode");
-        assertThat(names(answer.path("methods"))).doesNotContain("twice");
+        assertThat(text).startsWith("package demo;");
+        assertThat(text).contains("import java.util.List;", "import java.util.Map;");
+        assertThat(text).contains("/**\n * A widget used by the tests.");
+        assertThat(text).contains("public class Widget<T extends Comparable<T>> {");
+        assertThat(text).contains("private final String name;");
+        assertThat(text).contains("public Widget(String name);");
+        assertThat(text).contains("public String render(String prefix);");
+        assertThat(text).contains("Renders the widget.");
+        assertThat(text).contains("public static final class Helper { /* demo.Widget$Helper - call introspect */ }");
+        assertThat(text).contains("public enum Mode { /* demo.Widget$Mode - call introspect */ }");
+        assertThat(text).doesNotContain("return prefix + name.repeat(uses);", "int twice(int value)");
     }
 
     @Test
     void introspectsANestedTypeOnlyWhenAsked() {
-        JsonNode answer = callTool("introspect", Map.of("coordinate", "demo:widget:1.0.0", "fqdn", "demo.Widget.Helper"));
+        String text = callToolText("introspect",
+                                   Map.of("coordinate", "demo:widget:1.0.0", "fqdn", "demo.Widget.Helper"));
 
-        assertThat(answer.path("className").asText()).isEqualTo("demo.Widget$Helper");
-        assertThat(names(answer.path("methods"))).containsExactly("twice");
+        assertThat(text).contains("/** A nested helper. */");
+        assertThat(text).contains("public static final class Helper {");
+        assertThat(text).contains("public int twice(int value);");
+        assertThat(text).doesNotContain("value * 2");
     }
 
     @Test
     void introspectsARecord() {
-        JsonNode answer = callTool("introspect", Map.of("coordinate", "demo:widget:1.0.0", "fqdn", "demo.Point"));
+        String text = callToolText("introspect", Map.of("coordinate", "demo:widget:1.0.0", "fqdn", "demo.Point"));
 
-        assertThat(answer.path("kind").asText()).isEqualTo("record");
-        assertThat(answer.path("declaration").asText()).startsWith("public record Point(int x, int y)");
+        assertThat(text).contains("/** A point in a plane. */");
+        assertThat(text).contains("public record Point(int x, int y) {");
+        assertThat(text).contains("public Point plus(Point other);");
     }
 
     @Test
-    void fallsBackToBytecodeAndSaysSo() {
-        JsonNode answer = callTool("introspect", Map.of("coordinate", "demo:binary-only:1.0.0", "fqdn", "demo.Widget"));
+    void labelsBytecodeFallbackForAnArtifactWithoutSources() {
+        String text = callToolText("introspect", Map.of("coordinate", "demo:binary-only:1.0.0", "fqdn", "demo.Widget"));
 
-        assertThat(answer.path("origin").asText()).isEqualTo("bytecode");
-        assertThat(answer.path("warnings").toString()).contains("No sources jar");
-        assertThat(answer.path("javadoc").isNull() || answer.path("javadoc").isMissingNode()).isTrue();
+        assertThat(text).startsWith("// origin: bytecode, javadoc/annotations omitted");
+        assertThat(text).contains("// warning: No sources jar is published");
+        assertThat(text).contains("package demo;");
+        assertThat(text).contains("public class Widget {");
+        assertThat(text).contains("public java.lang.String render(java.lang.String);");
+        assertThat(text).contains("class Helper { /* demo.Widget$Helper - call introspect */ }");
+        assertThat(text).doesNotContain("/**");
     }
 
     @Test
-    void introspectMethodReturnsEveryOverloadWithItsSource() {
-        JsonNode answer = callTool("introspect_method",
+    void introspectMethodReturnsSourceOfEveryOverload() {
+        String text = callToolText("introspect_method",
                                    Map.of("coordinate", "demo:widget:1.0.0", "fqdn", "demo.Widget", "method", "render"));
 
-        assertThat(answer.path("origin").asText()).isEqualTo("sources");
-        assertThat(answer.path("matches")).hasSize(2);
-        assertThat(answer.path("matches").path(0).path("source").asText())
-                .contains("return prefix + name.repeat(uses);");
-        assertThat(answer.path("matches").path(0).path("javadoc").asText()).contains("Renders the widget");
+        assertThat(text).contains("Renders the widget.");
+        assertThat(text).contains("public String render(String prefix) {");
+        assertThat(text).contains("return prefix + name.repeat(uses);");
+        assertThat(text).contains("public String render() {");
+        assertThat(text).contains("return render(\"\");");
     }
 
     @Test
-    void introspectMethodReturnsRawBytecodeOnRequest() {
-        JsonNode answer = callTool("introspect_method",
+    void introspectMethodAppendsRawBytecodeOnRequest() {
+        String text = callToolText("introspect_method",
                                    Map.of("coordinate", "demo:widget:1.0.0", "fqdn", "demo.Widget",
                                           "method", "print", "bytecode", true));
 
-        String bytecode = answer.path("matches").path(0).path("bytecode").asText().replaceAll("[ \\t]+", " ");
-        assertThat(bytecode).contains("invokevirtual java/io/PrintStream.println:(Ljava/lang/String;)V");
-        assertThat(bytecode).contains("ireturn");
+        assertThat(text).contains("public int print() {");
+        assertThat(text).contains("System.out.println(rendered);");
+        assertThat(text).contains("// bytecode: public int print()");
+        assertThat(text).contains("// descriptor: ()I");
+        assertThat(text).contains("invokevirtual");
+        assertThat(text).contains("java/io/PrintStream.println:(Ljava/lang/String;)V");
     }
 
     @Test
     void introspectMethodNarrowsOverloadsBySignature() {
-        JsonNode answer = callTool("introspect_method",
+        String text = callToolText("introspect_method",
                                    Map.of("coordinate", "demo:widget:1.0.0", "fqdn", "demo.Widget",
                                           "method", "render(java.lang.String)"));
 
-        assertThat(answer.path("matches")).hasSize(1);
+        assertThat(text).contains("public String render(String prefix) {");
+        assertThat(text).doesNotContain("public String render() {");
     }
 
     @Test
     void introspectMethodMatchesGenericParameterTypes() {
-        JsonNode answer = callTool("introspect_method",
+        String text = callToolText("introspect_method",
                                    Map.of("coordinate", "demo:widget:1.0.0", "fqdn", "demo.Widget",
                                           "method", "lookup(java.util.Map<java.lang.String, java.lang.Integer>)"));
 
-        assertThat(answer.path("matches")).hasSize(1);
-        assertThat(answer.path("matches").path(0).path("source").asText()).contains("mapping.get(name)");
+        assertThat(text).contains("public Integer lookup(Map<String, Integer> mapping) {");
+        assertThat(text).contains("mapping.get(name)");
     }
 
     @Test
-    void introspectMethodWithoutSourcesStillListsOverloads() {
-        JsonNode answer = callTool("introspect_method",
-                                   Map.of("coordinate", "demo:binary-only:1.0.0", "fqdn", "demo.Widget",
-                                          "method", "render", "bytecode", true));
+    void introspectMethodWithoutSourcesShowsStubsAndOptionallyBytecode() {
+        String stubs = callToolText("introspect_method",
+                                    Map.of("coordinate", "demo:binary-only:1.0.0", "fqdn", "demo.Widget",
+                                           "method", "render"));
 
-        assertThat(answer.path("origin").asText()).isEqualTo("bytecode");
-        assertThat(answer.path("matches")).hasSize(2);
-        assertThat(answer.path("matches").path(0).path("bytecode").asText()).isNotEmpty();
+        assertThat(stubs).startsWith("// origin: bytecode, javadoc/annotations omitted");
+        assertThat(stubs).contains("public java.lang.String render(java.lang.String);");
+        assertThat(stubs).contains("public java.lang.String render();");
+        assertThat(stubs).doesNotContain("return prefix");
+
+        String withBytecode = callToolText("introspect_method",
+                                           Map.of("coordinate", "demo:binary-only:1.0.0", "fqdn", "demo.Widget",
+                                                  "method", "render", "bytecode", true));
+
+        assertThat(withBytecode).contains("// bytecode: public java.lang.String render(java.lang.String)");
+        assertThat(withBytecode).contains("// descriptor: (Ljava/lang/String;)Ljava/lang/String;");
+        assertThat(withBytecode).contains("invokevirtual");
     }
 
     @Test
     void unknownMethodListsWhatExists() {
-        JsonNode answer = callTool("introspect_method",
+        String text = callToolText("introspect_method",
                                    Map.of("coordinate", "demo:widget:1.0.0", "fqdn", "demo.Widget", "method", "nope"));
 
-        assertThat(answer.path("matches")).isEmpty();
-        assertThat(answer.path("warnings").toString()).contains("Available methods").contains("render");
+        assertThat(text).contains("// warning: No method named 'nope'");
+        assertThat(text).contains("Available methods:");
+        assertThat(text).contains("render");
     }
 
     @Test
@@ -136,27 +157,10 @@ class DependencyToolsTest extends BaseApplicationTest {
     }
 
     @Test
-    @SneakyThrows
     void limiterKeepsLargeAnswersUnderTheLimit() {
-        List<MemberInfo> methods = new ArrayList<>();
-        for (int i = 0; i < 400; i++) {
-            methods.add(new MemberInfo("m" + i, "void m" + i + "()", "()V", "public", "x".repeat(2000),
-                                       List.of(), null));
-        }
-        TypeInfo huge = new TypeInfo("demo:widget:1.0.0", null, "demo.Widget", "demo.Widget", "sources", "class",
-                                     "public class Widget", null, "doc", List.of(),
-                                     List.of(), List.of(), methods, List.of(), List.of(), false);
+        String fitted = limiter.fit("x".repeat(300_000));
 
-        TypeInfo fitted = limiter.fit(huge);
-
-        assertThat(fitted.truncated()).isTrue();
-        assertThat(fitted.methods()).hasSizeLessThan(400);
-        assertThat(objectMapper.writeValueAsString(fitted).length()).isLessThanOrEqualTo(262144);
-    }
-
-    private static List<String> names(JsonNode array) {
-        List<String> result = new ArrayList<>();
-        array.forEach(node -> result.add(node.path("name").asText()));
-        return result;
+        assertThat(fitted).contains("[truncated");
+        assertThat(fitted.length()).isLessThan(300_000);
     }
 }

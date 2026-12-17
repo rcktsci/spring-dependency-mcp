@@ -25,7 +25,8 @@ about one class".
   of `coordinate`.
 - Resolve exactly one artifact (plus its sources jar) from local `.m2` or Maven Central, with bounds.
 - Prefer the sources jar; fall back to class/bytecode metadata, clearly labeled.
-- Deterministic, structured output.
+- Answers are Java source text: `introspect` returns the type source with method bodies cut to `;`
+  and nested types shortened; `introspect_method` returns method source and optional raw bytecode.
 - Bounded downloads, decompression-abuse protection, bounded response size.
 - No database, no auth, no UI. The only state is the on-disk artifact cache.
 - Deployable with `docker compose up` against a mounted `.m2` or an empty folder.
@@ -56,7 +57,8 @@ about one class".
   `se.rocketscien.mcp.springdependencymcpserver`.
 - Maven wrapper (`mvnw`, `mvnw.cmd`, `.mvn/wrapper`) like the siblings.
 - `Dockerfile` on `rcktsci/java-tooling:25` plus `docker-compose.yml`.
-- Tools are Spring beans with `@Tool`/`@ToolParam`, registered through `MethodToolCallbackProvider`.
+- Tools are Spring beans with `@Tool`/`@ToolParam`, registered through `MethodToolCallbackProvider`
+  (wrapped to add the numeric `jdkVersion` enum to the input schema and to keep text results raw).
 
 ## Approaches (decided in conversation)
 
@@ -88,38 +90,37 @@ about one class".
 - One artifact per call: the binary jar and, when needed, its sources jar. Never the POM or
   transitive dependencies.
 
-### introspect(coordinate, fqdn)
+### introspect(coordinate | jdkVersion, fqdn)
 
-Returns a structured JSON document for one type:
+Returns the requested type as Java source text, as close to the original `.java` file as possible:
 
-- `coordinate`, `fqdn`, `origin` (`sources` or `bytecode`), `kind`
-  (class/record/interface/enum/annotation), `package`, `declaration` (modifiers, type parameters,
-  extends/implements), `javadoc` and `imports` (sources only).
-- `fields`, `constructors`, `methods`: each with name, full signature, modifiers, javadoc /
-  descriptor, deprecated flag and declared exceptions.
-- `innerClasses`: names and kinds only. Nested types are **not** introspected recursively - the
-  agent calls `introspect` again with the nested FQDN when it needs them.
-- Method bodies are omitted.
-- `warnings`: e.g. sources jar present but the class missing there (bytecode shown), or truncation.
-- Member order is deterministic (by name, then descriptor); no timestamps in the output.
+- `package` and `import` statements, the type's javadoc and annotations, modifiers, type parameters,
+  extends/implements/permits, fields, constructors, methods, enum constants, record components.
+- Method and constructor bodies are omitted: the body block is replaced by `;`.
+- Nested types are shortened by variant C: their header, javadoc, annotations and modifiers stay,
+  the body becomes `{ /* <binary fqdn> - call introspect */ }`. The agent calls `introspect` again
+  with the nested FQDN when it needs the nested type's source.
+- Without sources a Java-like stub is built from class-file metadata with the first line
+  `// origin: bytecode, javadoc/annotations omitted` (or `signatures` for a JDK without source).
 - `fqdn` accepts both `a.b.Outer.Inner` and `a.b.Outer$Inner` (normalized to the binary name).
 
-### introspect_method(coordinate, fqdn, method, bytecode=false)
+### introspect_method(coordinate | jdkVersion, fqdn, method, bytecode=false)
 
 - `method` is matched by simple name; every overload is returned. A signature form such as
-  `foo(java.lang.String)` narrows the match by parameter types.
-- With sources: the full source body of each matching method, with javadoc.
-- Without sources: descriptor, exceptions, and - when `bytecode=true` - the disassembled JVM
-  instructions of the method body (opcodes with resolved symbolic references, offsets, exception
-  table, line numbers when present).
-- `bytecode=true` always reads the binary jar, so raw bytecode is available even when the source
-  body is shown.
-- Not found: a structured error that lists the method names that do exist.
+  `foo(java.lang.String)` narrows the match by parameter types; generic type variables match by
+  their erasure (`E` -> `Object`).
+- With sources: each matching overload is returned as Java source (javadoc, annotations, signature
+  and full body), separated by blank lines.
+- Without sources: a stub signature per overload.
+- `bytecode=true` appends to each overload a `// bytecode: <signature>` block with
+  `// descriptor: <descriptor>` and the disassembled JVM instructions (opcodes, offsets, resolved
+  references, exception table, line numbers when present). It always reads the binary jar.
+- Not found: `// warning:` with the list of method names that do exist.
 
 ### JDK introspection (jdkVersion)
 
-- Both tools accept `jdkVersion` (LTS only: 8, 11, 17, 21, 25) instead of `coordinate`; exactly one
-  of the two is required.
+- Both tools accept `jdkVersion` (LTS only: 8, 11, 17, 21, 25; numeric JSON Schema enum) instead
+  of `coordinate`; exactly one of the two is required.
 - API signatures of every release come from the running JDK's `lib/ct.sym` - no network. Entries
   are stored as `<release-codes>/<module>/<path>.sig`, where each character of the first segment is
   a release holding the class (8, 9, A=10 ... P=25).
@@ -127,8 +128,9 @@ Returns a structured JSON document for one type:
   Adoptium Temurin source bundles into `/jdk-sources/<version>.zip`), from the running JDK's own
   `lib/src.zip`, or - when running outside the image - from a single OpenJDK source file downloaded
   lazily and cached.
-- Answer origin: `sources` when a source file was used, `signatures` when only ct.sym signatures
-  were available (no javadoc, no bodies). A JDK answer carries `jdkVersion` instead of `coordinate`.
+- With source the answer is Java source text; without source a stub starts with
+  `// origin: signatures, javadoc/annotations omitted` (no javadoc, no bodies). Warnings are
+  `// warning:` comment lines; errors are `{"error": "..."}` JSON.
 - Real bytecode (`bytecode=true`) is available only for the running JDK (25), read from `jrt:/`;
   other releases get a warning and source/signatures only.
 
@@ -152,8 +154,13 @@ dependency:
     max-entry-size: 8MB
     max-total-uncompressed: 256MB
     max-response-chars: 262144
+    max-source-chars: 65536
+    max-javadoc-chars: 4096
     connect-timeout: 10s
     read-timeout: 60s
+jdk:
+  sources-base-url: https://raw.githubusercontent.com/openjdk
+  sources-dir: ""            # /jdk-sources in the image
 ```
 
 ### Deployment
@@ -172,6 +179,7 @@ services:
     environment:
       DEPENDENCY_LOCAL_REPOSITORY: /m2
       DEPENDENCY_CACHE_DIR: /cache
+      JDK_SOURCES_DIR: /jdk-sources
 ```
 
 If the mounted folder is empty, the server simply downloads into the cache.
@@ -218,6 +226,6 @@ spring-dependency-mcp/
 
 ## Left to the builder
 
-- Exact JSON key names and the disassembly text format.
-- Truncation strategy details (what gets cut first).
+- Exact disassembly text format and comment details.
+- Truncation strategy details.
 - Cache eviction (none in the MVP: the cache grows; it can be cleaned by hand).

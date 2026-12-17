@@ -135,9 +135,13 @@ public class BytecodeAnalyzer {
                         .toList())
                 .orElse(List.of());
         String displayName = constructorName != null ? constructorName : name;
+        String signature = constructorName != null
+                ? modifiers + (modifiers.isEmpty() ? "" : " ") + constructorName + "("
+                        + String.join(", ", BytecodeAnalyzer.parameterTypes(descriptor)) + ")"
+                : modifiers + (modifiers.isEmpty() ? "" : " ") + methodSignature(displayName, descriptor);
         return new MemberInfo(
                 displayName,
-                modifiers + (modifiers.isEmpty() ? "" : " ") + methodSignature(displayName, descriptor),
+                signature,
                 descriptor,
                 modifiers,
                 null,

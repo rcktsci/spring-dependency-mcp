@@ -8,6 +8,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 
 import se.rocketscien.mcp.springdependencymcpserver.analysis.BytecodeAnalyzer;
+import se.rocketscien.mcp.springdependencymcpserver.analysis.JavaTextRenderer;
 import se.rocketscien.mcp.springdependencymcpserver.analysis.MethodSignatures;
 import se.rocketscien.mcp.springdependencymcpserver.analysis.SourceAnalyzer;
 import se.rocketscien.mcp.springdependencymcpserver.analysis.Texts;
@@ -19,9 +20,9 @@ import se.rocketscien.mcp.springdependencymcpserver.artifact.TypeNames;
 import se.rocketscien.mcp.springdependencymcpserver.config.DependencyProperties;
 
 /**
- * Answers both questions about a JDK LTS release: API signatures come from the local ct.sym, source
- * bodies and javadoc from the preloaded or downloaded source of exactly the requested version,
- * and real bytecode only for the JDK the server is running on.
+ * Answers both questions about a JDK LTS release: source and javadoc come from the preloaded or
+ * downloaded source of exactly the requested version (Java source text), API signatures come from
+ * the local ct.sym when no source is available, and real bytecode only from the running JDK.
  */
 @Service
 public class JdkIntrospector {
@@ -42,26 +43,29 @@ public class JdkIntrospector {
         this.properties = properties;
     }
 
-    public TypeInfo introspect(JdkVersion version, String fqdn) {
+    public String introspect(JdkVersion version, String fqdn) {
         JdkCatalog.Entry entry = requireEntry(version, fqdn);
         List<String> warnings = new ArrayList<>();
 
         Optional<String> source = sourceRepository.source(version, entry, warnings);
         if (source.isPresent()) {
-            Optional<TypeInfo> fromSource = sourceAnalyzer.describe(
-                    null, fqdn, entry.binaryName(), source.get(), properties.limits());
-            if (fromSource.isPresent()) {
-                return withJdk(fromSource.get(), version, warnings);
+            Optional<String> rendered = sourceAnalyzer.renderType(source.get(), entry.binaryName());
+            if (rendered.isPresent()) {
+                return JavaTextRenderer.withWarnings(rendered.get(), warnings);
             }
             warnings.add("Cannot parse the source of " + entry.binaryName() + "; showing JDK API signatures");
         }
 
         TypeInfo signatures = bytecodeAnalyzer.describe(null, fqdn, catalog.signatureBytes(entry));
         warnings.add(signatureWarning(version));
-        return withJdk(withOrigin(signatures, "signatures"), version, warnings);
+        return JavaTextRenderer.renderBytecodeType(signatures, "signatures", warnings);
     }
 
-    public MethodResult introspectMethod(JdkVersion version, String fqdn, String method, boolean bytecode) {
+    public String introspectMethod(JdkVersion version, String fqdn, String method, boolean bytecode) {
+        return JavaTextRenderer.renderMethods(methodResult(version, fqdn, method, bytecode), bytecode);
+    }
+
+    private MethodResult methodResult(JdkVersion version, String fqdn, String method, boolean bytecode) {
         String methodName = MethodSignatures.methodName(method);
         List<String> parameterTypes = MethodSignatures.parameterTypes(method);
         JdkCatalog.Entry entry = requireEntry(version, fqdn);
@@ -79,7 +83,7 @@ public class JdkIntrospector {
                         sourceMethod.member().signature(),
                         null,
                         sourceMethod.member().modifiers(),
-                        sourceMethod.member().javadoc(),
+                        null,
                         sourceMethod.member().exceptions(),
                         sourceMethod.source(),
                         null));
@@ -160,47 +164,5 @@ public class JdkIntrospector {
 
     private static String signatureWarning(JdkVersion version) {
         return "Showing JDK " + version.major() + " API signatures (no javadoc, no method bodies)";
-    }
-
-    private static TypeInfo withJdk(TypeInfo info, JdkVersion version, List<String> warnings) {
-        List<String> all = new ArrayList<>(info.warnings());
-        all.addAll(warnings);
-        return new TypeInfo(
-                null,
-                version.major(),
-                info.fqdn(),
-                info.className(),
-                info.origin(),
-                info.kind(),
-                info.declaration(),
-                info.genericSignature(),
-                info.javadoc(),
-                info.imports(),
-                info.fields(),
-                info.constructors(),
-                info.methods(),
-                info.innerClasses(),
-                all,
-                info.truncated());
-    }
-
-    private static TypeInfo withOrigin(TypeInfo info, String origin) {
-        return new TypeInfo(
-                info.coordinate(),
-                info.jdkVersion(),
-                info.fqdn(),
-                info.className(),
-                origin,
-                info.kind(),
-                info.declaration(),
-                info.genericSignature(),
-                info.javadoc(),
-                info.imports(),
-                info.fields(),
-                info.constructors(),
-                info.methods(),
-                info.innerClasses(),
-                info.warnings(),
-                info.truncated());
     }
 }

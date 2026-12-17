@@ -14,14 +14,16 @@ spring:
 
           Rules:
           - Ask about the class you need; do not try to index whole jars.
-          - `introspect` first for the class API, then `introspect_method` for one method -
+          - `introspect` first for the class source, then `introspect_method` for one method -
             you learn the exact names from the first answer.
-          - Nested types are separate types: ask for a.b.Outer$Inner in another call.
-          - JDK answers: `origin: sources` carries javadoc and source bodies, `origin: signatures`
-            means API signatures only (no javadoc, no bodies).
-          - An answer with `error` is the answer to your request: fix the coordinate or the FQDN
-            instead of retrying it unchanged.
-          - `truncated: true` means the answer was cut to the size limit: ask for less
+          - Answers are Java source text: method bodies are cut to ';', nested types are
+            shortened to "{ /* fqdn - call introspect */ }". `introspect_method` returns the
+            method source and, with bytecode=true, also raw JVM instructions and the descriptor.
+          - Metadata-only answers start with "// origin: bytecode" or "// origin: signatures"
+            (javadoc and annotations omitted); "// warning:" comments explain limitations.
+          - An answer with `error` is a JSON error: fix the coordinate or the FQDN instead of
+            retrying it unchanged.
+          - A trailing "… [truncated N chars]" means the answer hit the size limit: ask for less
             (one nested type, one method).
 
 server:

@@ -21,7 +21,8 @@ import se.rocketscien.mcp.springdependencymcpserver.config.DependencyProperties;
 
 /**
  * Answers the two questions of the MCP server by combining artifact resolution with the source and
- * bytecode analyzers. Sources win when they exist; bytecode is the labeled fallback.
+ * bytecode analyzers. Sources win when they exist and are returned as Java source text; bytecode is
+ * the labeled fallback.
  */
 @Service
 public class DependencyIntrospector {
@@ -39,7 +40,7 @@ public class DependencyIntrospector {
         this.properties = properties;
     }
 
-    public TypeInfo introspect(ArtifactCoordinate coordinate, String fqdn) {
+    public String introspect(ArtifactCoordinate coordinate, String fqdn) {
         Path binaryJar = resolver.resolveJar(coordinate);
         Path sourcesJar = resolver.resolveSources(coordinate);
         try (ArtifactJar binary = ArtifactJar.open(binaryJar, properties.limits());
@@ -55,10 +56,9 @@ public class DependencyIntrospector {
                     warnings.add("The sources jar has no " + sourceEntry
                             + " - binary and sources versions may differ; showing bytecode");
                 } else {
-                    Optional<TypeInfo> fromSource = sourceAnalyzer.describe(
-                            coordinate.toString(), fqdn, binaryName, source, properties.limits());
-                    if (fromSource.isPresent()) {
-                        return withWarnings(fromSource.get(), warnings);
+                    Optional<String> rendered = sourceAnalyzer.renderType(source, binaryName);
+                    if (rendered.isPresent()) {
+                        return JavaTextRenderer.withWarnings(rendered.get(), warnings);
                     }
                     warnings.add("Cannot parse " + sourceEntry + "; showing bytecode");
                 }
@@ -71,14 +71,18 @@ public class DependencyIntrospector {
                 throw new ArtifactException("Class '" + fqdn + "' is in the sources jar but not in the binary jar of "
                         + coordinate + " - versions differ");
             }
-            return withWarnings(bytecodeAnalyzer.describe(coordinate.toString(), fqdn, classBytes), warnings);
+            TypeInfo info = bytecodeAnalyzer.describe(coordinate.toString(), fqdn, classBytes);
+            return JavaTextRenderer.renderBytecodeType(info, "bytecode", warnings);
         } catch (IOException e) {
             throw new ArtifactException("Cannot read artifact " + coordinate + ": " + e.getMessage(), e);
         }
     }
 
-    public MethodResult introspectMethod(ArtifactCoordinate coordinate, String fqdn, String method,
-                                         boolean bytecode) {
+    public String introspectMethod(ArtifactCoordinate coordinate, String fqdn, String method, boolean bytecode) {
+        return JavaTextRenderer.renderMethods(methodResult(coordinate, fqdn, method, bytecode), bytecode);
+    }
+
+    private MethodResult methodResult(ArtifactCoordinate coordinate, String fqdn, String method, boolean bytecode) {
         String methodName = MethodSignatures.methodName(method);
         List<String> parameterTypes = MethodSignatures.parameterTypes(method);
 
@@ -101,7 +105,7 @@ public class DependencyIntrospector {
                                 sourceMethod.member().signature(),
                                 null,
                                 sourceMethod.member().modifiers(),
-                                sourceMethod.member().javadoc(),
+                                null,
                                 sourceMethod.member().exceptions(),
                                 sourceMethod.source(),
                                 null));
@@ -171,30 +175,5 @@ public class DependencyIntrospector {
         }
         throw new ArtifactException("Class '" + fqdn + "' not found in the artifact. Check the coordinate and the "
                 + "fully qualified name - nested classes are addressed as Outer$Inner or Outer.Inner.");
-    }
-
-    private static TypeInfo withWarnings(TypeInfo info, List<String> warnings) {
-        if (warnings.isEmpty()) {
-            return info;
-        }
-        List<String> all = new ArrayList<>(info.warnings());
-        all.addAll(warnings);
-        return new TypeInfo(
-                info.coordinate(),
-                info.jdkVersion(),
-                info.fqdn(),
-                info.className(),
-                info.origin(),
-                info.kind(),
-                info.declaration(),
-                info.genericSignature(),
-                info.javadoc(),
-                info.imports(),
-                info.fields(),
-                info.constructors(),
-                info.methods(),
-                info.innerClasses(),
-                all,
-                info.truncated());
     }
 }
